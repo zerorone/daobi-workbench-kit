@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createServer } from 'vite'
+import { assertSafeTestChromium } from '../scripts/check-test-chromium.mjs'
 
 const { WEKNORA_TEST_CHROMIUM: executablePath, WEKNORA_TEST_PLAYWRIGHT: playwright } = process.env
 const inCI = Boolean(process.env.CI) && process.env.CI !== 'false'
@@ -13,6 +14,7 @@ test('桌面滚动按需取图，错误保留占位，解除范围时释放共�
   skip: !inCI && (!executablePath || !playwright), timeout: 40_000,
 }, async t => {
   assert.ok(executablePath && playwright, 'CI 必须设置 WEKNORA_TEST_CHROMIUM 和 WEKNORA_TEST_PLAYWRIGHT')
+  assertSafeTestChromium(executablePath)
   const { chromium } = await import(pathToFileURL(playwright).href)
   const root = fileURLToPath(new URL('..', import.meta.url))
   const cacheDir = await mkdtemp(join(tmpdir(), 'kit-document-card-vite-'))

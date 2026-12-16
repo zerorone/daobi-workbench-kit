@@ -31,8 +31,9 @@
     "build:theme": "node scripts/copy-theme.mjs",
     "build": "npm run build:js && npm run build:types && npm run build:theme",
     "type-check": "vue-tsc --noEmit",
+    "pretest": "node scripts/check-test-chromium.mjs",
     "test:guards": "node --test tests/guards.test.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test --test-concurrency=2 tests/*.test.mjs"
   },
   "peerDependencies": {
     "vue": "^3.5.42",

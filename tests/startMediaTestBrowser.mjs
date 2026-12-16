@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createServer } from 'vite'
+import { assertSafeTestChromium } from '../scripts/check-test-chromium.mjs'
 
 export async function startMediaTestBrowser(t, query = '', fixture = '/tests/mediaImage.fixture.html') {
   const { WEKNORA_TEST_CHROMIUM: executablePath, WEKNORA_TEST_PLAYWRIGHT: playwright } = process.env
   assert.ok(executablePath && playwright, '浏览器验收需要 WEKNORA_TEST_CHROMIUM 和 WEKNORA_TEST_PLAYWRIGHT')
+  assertSafeTestChromium(executablePath)
   const { chromium } = await import(pathToFileURL(playwright).href)
   const cacheDir = await mkdtemp(join(tmpdir(), 'kit-media-vite-'))
   let server, browser
