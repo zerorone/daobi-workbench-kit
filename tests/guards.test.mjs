@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import test from 'node:test'
+import ts from 'typescript'
+import { parse } from 'vue/compiler-sfc'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const SRC_ROOT = join(ROOT, 'src')
@@ -17,15 +19,38 @@ function walk(dir, out = []) {
   return out
 }
 
-function collectImports(source) {
-  const specs = []
-  const re = /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g
-  let match
-  while ((match = re.exec(source))) {
-    specs.push(match[1])
+function collectImports(source, file = 'sample.ts') {
+  if (file.endsWith('.vue')) {
+    const { descriptor, errors } = parse(source, { filename: file })
+    assert.deepEqual(errors, [], file)
+    source = [descriptor.script, descriptor.scriptSetup].map(script => script?.content).join('\n')
   }
+  const specs = []
+  function visit(node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier) specs.push(node.moduleSpecifier.text)
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const [target] = node.arguments
+      assert.ok(target && ts.isStringLiteralLike(target), file + ' 动态导入必须使用固定路径')
+      specs.push(target.text)
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      specs.push(node.argument.literal.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest))
   return specs
 }
+
+test('依赖白名单同时检查静态、动态和类型导入，拒绝未声明包与不可判定的模块名', () => {
+  const imports = [
+    "import 'vue'", "const lazy = import('undeclared/sub')", 'export { x } from "./ok"',
+    'type T = typeof import("@scope/pkg")', 'import(`@/private`)', "import(/* 异步 */ 'tdesign-vue-next/sub')",
+  ]
+  assert.deepEqual(collectImports(imports.join('\n')), ['vue', 'undeclared/sub', './ok', '@scope/pkg', '@/private', 'tdesign-vue-next/sub'])
+  assert.throws(() => collectImports('import(name)'), /动态导入/)
+  assert.throws(() => collectImports('import(`pkg/$' + '{name}`)'), /动态导入/)
+})
 
 function parseCssVarGraph(cssTexts) {
   const graph = new Map()
@@ -84,7 +109,7 @@ test('依赖白名单：src 禁止 @/ 别名，外部 import 必须在 peerDepen
   for (const file of codeFiles) {
     const rel = relative(ROOT, file)
     const text = readFileSync(file, 'utf8')
-    for (const spec of collectImports(text)) {
+    for (const spec of collectImports(text, rel)) {
       assert.ok(!spec.startsWith('@/'), `${rel} 禁止使用应用别名: ${spec}`)
       assert.ok(!spec.startsWith('tdesign-vue-next/'), `${rel} 必须从 TDesign 顶层导入: ${spec}`)
       if (spec.startsWith('.') || spec.startsWith('/')) continue

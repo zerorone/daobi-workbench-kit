@@ -76,7 +76,7 @@ test('保存中不可取消，解析阶段可离开，删除项不可打开，�
   await page.evaluate(() => {
     const { items } = uploadFixture.state
     items.splice(0, 1, ...['processing', 'pending', 'failed', 'deleted'].map((parseStatus, i) => ({
-      ...items[0], id: String(i), knowledgeId: 'k' + i, transfer: 'uploaded', parseStatus, parseError: '解析超时',
+      ...items[0], id: String(i), resourceId: 'k' + i, transfer: 'uploaded', parseStatus, parseError: '解析超时',
     })))
   })
   assert.equal(await panel.getByText('正在解析 2/4').count(), 1)

@@ -15,11 +15,11 @@ export async function startMediaTestBrowser(t, query = '', fixture = '/tests/med
   t.after(() => server.close())
   const browser = await chromium.launch({ executablePath, headless: true })
   t.after(() => browser.close())
-  const page = await browser.newPage({ viewport })
+  const page = await browser.newPage({ viewport, serviceWorkers: 'block' })
   page.setDefaultTimeout(timeout)
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port
   const external = []
-  await page.route('**/*', route => {
+  await page.context().route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.origin === origin || !/^https?:$/.test(url.protocol)) return route.continue()
     external.push(url.origin + url.pathname)
@@ -27,5 +27,6 @@ export async function startMediaTestBrowser(t, query = '', fixture = '/tests/med
   })
   await page.goto(origin + fixture + query)
   assert.deepEqual(external, [], '夹具加载必须自包含')
+  t.after(() => assert.deepEqual(external, [], '夹具交互结束时累计外网请求必须为零'))
   return page
 }

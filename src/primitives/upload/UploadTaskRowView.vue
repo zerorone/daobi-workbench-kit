@@ -51,7 +51,7 @@ const action = computed(() => {
   if (phase.value === 'saving') return null
   if (item.transfer === 'failed' || item.transfer === 'cancelled') return 'retry'
   if (phase.value === 'cancelled' && item.parseStatus === 'deleted') return null
-  return item.knowledgeId ? 'open' : null
+  return item.resourceId ? 'open' : null
 })
 
 const reason = computed(() => {

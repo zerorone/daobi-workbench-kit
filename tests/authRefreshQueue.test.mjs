@@ -194,3 +194,21 @@ test('缺少访问令牌的成功回包不写回，也不清理身份', async ()
   await assert.rejects(auth.refreshAccessTokenShared(), /Token refresh failed/)
   assert.deepEqual(auth.effects, [])
 })
+
+test('缺失凭据沿用默认或空提示，空回包和空异常均释放刷新队列', async () => {
+  const messages = { pleaseRelogin: '', tokenRefreshFailed: '' }
+  for (const options of [{}, { messages }]) {
+    const guest = session(() => assert.fail('不应发请求'))
+    guest.tokens.refreshToken = null
+    await assert.rejects(guest.refreshAccessTokenShared(options), {
+      message: options.messages ? '' : 'Please log in again',
+    })
+    assert.deepEqual(guest.effects, ['clear', 'rotate', 'redirect'])
+  }
+  const auth = session(async () => success)
+  await assert.rejects(auth.refreshAccessTokenShared({ messages, refresh: async () => ({ success: true }) }), { message: '' })
+  await assert.rejects(auth.refreshAccessTokenShared({ refresh: async () => { throw null } }), error => error === null)
+  assert.deepEqual(auth.effects, [])
+  assert.equal(await auth.refreshAccessTokenShared(), 'fresh')
+  assert.deepEqual(auth.effects, ['write'])
+})

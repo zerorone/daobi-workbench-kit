@@ -12,12 +12,14 @@ import '../dist/theme/base.css'
 import '../dist/theme/skins/edu.css'
 
 const hideToggle = ref(false)
+const scrollable = ref(false)
 createApp({
   render: () => [
     h('button', { onClick: () => { hideToggle.value = !hideToggle.value } }, hideToggle.value ? '显示文件' : '只看问答'),
-    h(kit.FileCollectionShell, { hideToggle: hideToggle.value }, {
+    h('button', { onClick: () => { scrollable.value = !scrollable.value } }, scrollable.value ? '展开列表' : '限制高度'),
+    h(kit.FileCollectionShell, { hideToggle: hideToggle.value, scrollable: scrollable.value }, {
       heading: () => h('h2', '文件集合'),
-      default: ({ grid }) => h('span', grid ? '文件缩略图' : '列表行'),
+      default: ({ grid }) => h('span', { style: { minHeight: '480px' } }, grid ? '文件缩略图' : '列表行'),
     }),
   ],
 }).mount('#app')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  estimateRate, estimateRemainingSeconds, itemPhase, needsParsePolling,
+  estimateRate, estimateRemainingSeconds, formatUploadBytes, itemPhase,
   pickNextToStart, splitDuration, summarizeItems,
 } from '../src/primitives/upload/uploadProgress.ts'
 
@@ -14,25 +14,40 @@ test('排队、传输、等待响应与传输终态优先于解析状态', () =>
     ['queued', 0, 'waiting'], ['uploading', 99, 'uploading'], ['uploading', 100, 'saving'],
     ['failed', 50, 'failed'], ['duplicate', 100, 'duplicate'], ['cancelled', 0, 'cancelled'],
   ]) {
-    const row = item(transfer, { loaded, knowledgeId: 'existing', parseStatus: 'processing' })
+    const row = item(transfer, { loaded, resourceId: 'existing', parseStatus: 'processing' })
     assert.equal(itemPhase(row), expected)
-    assert.equal(needsParsePolling(row), false)
+    assert.equal(summarizeItems([row]).parsing, 0)
   }
   assert.equal(itemPhase(item('uploading', { size: 0 })), 'uploading')
 })
 
-test('后台优化已经可检索但仍轮询，删除中和已删除都退出轮询', () => {
-  for (const [parseStatus, phase, poll] of [
-    [undefined, 'parsing', true], ['pending', 'parsing', true], ['processing', 'parsing', true],
-    ['finalizing', 'ready', true], ['completed', 'ready', false], ['failed', 'failed', false],
-    ['cancelled', 'cancelled', false], ['deleting', 'cancelled', false], ['deleted', 'cancelled', false],
-    ['unknown', 'parsing', false],
+test('后台优化显示就绪，删除中和已删除显示取消，标识缺失不改变展示阶段', () => {
+  for (const [parseStatus, phase, stage] of [
+    [undefined, 'parsing', 'parsing'], ['pending', 'parsing', 'parsing'], ['processing', 'parsing', 'parsing'],
+    ['finalizing', 'ready', 'done'], ['completed', 'ready', 'done'], ['failed', 'failed', 'done'],
+    ['cancelled', 'cancelled', 'done'], ['deleting', 'cancelled', 'done'], ['deleted', 'cancelled', 'done'],
+    ['unknown', 'parsing', 'parsing'],
   ]) {
-    const row = item('uploaded', { knowledgeId: 'k', parseStatus })
+    const row = item('uploaded', { resourceId: 'k', parseStatus })
     assert.equal(itemPhase(row), phase, parseStatus)
-    assert.equal(needsParsePolling(row), poll, parseStatus)
+    assert.equal(summarizeItems([row]).stage, stage, parseStatus)
   }
-  assert.equal(needsParsePolling(item('uploaded', { parseStatus: 'pending' })), false)
+  assert.equal(itemPhase(item('uploaded', { parseStatus: 'pending' })), 'parsing')
+})
+
+test('进度仅对外提供通用展示和队列操作，单字节的传输与剩余时间都有值', async () => {
+  const progress = await import('../src/primitives/upload/uploadProgress.ts')
+  assert.deepEqual(Object.keys(progress).sort(), [
+    'estimateRate', 'estimateRemainingSeconds', 'formatUploadBytes', 'itemPhase', 'pickNextToStart', 'splitDuration', 'summarizeItems',
+  ])
+  const row = item('uploading', { size: 1, loaded: 1 })
+  assert.equal(itemPhase(row), 'saving')
+  assert.deepEqual(summarizeItems([row]).bar, { ready: 0, active: 1, failed: 0, duplicate: 0 })
+  assert.equal(estimateRemainingSeconds(1, 1), 1)
+  const format = value => value ? value + ' B' : ''
+  assert.equal(formatUploadBytes(format, 0), '0 B')
+  assert.equal(formatUploadBytes(format, 0, 1), '0 B / 1 B')
+  assert.equal(formatUploadBytes(format, 1, 1), '1 B / 1 B')
 })
 
 test('汇总区分已结算与实际发送的字节，进度不含取消项且保留等待占比', () => {

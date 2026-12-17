@@ -10,7 +10,7 @@ export interface UploadItem {
   loaded: number
   transfer: TransferStatus
   error?: string
-  knowledgeId?: string
+  resourceId?: string
   parseStatus?: string
   parseError?: string
 }
@@ -29,7 +29,7 @@ export type UploadStage = 'uploading' | 'parsing' | 'done'
 
 function parsePhase(status: string | undefined): ItemPhase {
   switch (status) {
-    // 后台优化中的文档已可检索，仍需轮询到完成。
+    // 后台优化中的资源已可用。
     case 'finalizing':
     case 'completed': return 'ready'
     case 'failed': return 'failed'
@@ -47,11 +47,6 @@ export function itemPhase(item: UploadItem): ItemPhase {
     case 'uploaded': return parsePhase(item.parseStatus)
     default: return item.transfer
   }
-}
-
-export function needsParsePolling(item: UploadItem): boolean {
-  if (item.transfer !== 'uploaded' || !item.knowledgeId) return false
-  return !item.parseStatus || ['pending', 'processing', 'finalizing'].includes(item.parseStatus)
 }
 
 export interface UploadSummary {
@@ -163,8 +158,8 @@ export function pickNextToStart<T extends UploadItem>(
 }
 
 export type UploadOutcome =
-  | { kind: 'uploaded'; knowledgeId?: string; parseStatus?: string }
-  | { kind: 'duplicate'; knowledgeId?: string; message?: string }
+  | { kind: 'uploaded'; resourceId?: string; parseStatus?: string }
+  | { kind: 'duplicate'; resourceId?: string; message?: string }
   | { kind: 'failed'; message?: string }
 
 export interface RateSample {

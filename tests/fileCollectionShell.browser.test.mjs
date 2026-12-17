@@ -14,9 +14,20 @@ test('文件集合按键切换网格，隐藏工具栏时标题和网格同时�
   await page.getByRole('button', { name: '只看问答' }).waitFor()
   assert.equal(await heading.count(), 1)
   assert.equal(await content.textContent(), '列表行')
+  const dimensions = () => content.evaluate(el => {
+    el.scrollTop = 80
+    const { maxHeight, overflow } = getComputedStyle(el)
+    return [maxHeight, overflow, el.clientHeight, el.scrollTop]
+  })
+  assert.deepEqual(await dimensions(), ['none', 'visible', 480, 0])
+  await page.getByRole('button', { name: '限制高度' }).click()
+  assert.deepEqual(await dimensions(), ['320px', 'auto', 320, 80])
   await group.getByRole('button', { name: '缩略预览' }).press('Space')
   assert.equal(await content.textContent(), '文件缩略图')
   assert.equal(await page.locator('.file-results__grid').count(), 1)
+  assert.deepEqual(await dimensions(), ['320px', 'auto', 320, 80])
+  await page.getByRole('button', { name: '展开列表' }).click()
+  assert.deepEqual(await dimensions(), ['none', 'visible', 480, 0])
   await page.getByRole('button', { name: '只看问答' }).click()
   assert.equal(await group.count(), 0)
   assert.equal(await heading.count(), 0)

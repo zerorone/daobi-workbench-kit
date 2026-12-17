@@ -66,6 +66,7 @@ test('普通阅读窗口随翻页前后移动，首末页只预取一侧', () =>
   assert.deepEqual(pdfScrollWindow([100], 100), [99, 100])
 })
 test('普通窗口排除非法页并限制大文档预取', () => {
+  assert.deepEqual(pdfScrollWindow([98, 50, 4, 1, 50], 100), [1, 2, 3, 4, 5, 49, 50, 51])
   assert.deepEqual(pdfScrollWindow([0, -1, NaN, 1.5, 1001], 1000), [1, 2])
   assert.deepEqual(pdfScrollWindow([1], 1), [1])
   assert.deepEqual(pdfScrollWindow([1], 0), [])
@@ -98,4 +99,22 @@ test('可见页优先于相邻预取，同级任务按入队顺序渲染', async
     enqueue(async () => { order.push(101) }, 1),
   ])
   assert.deepEqual(order, [100, 99, 101])
+})
+
+test('同一个渲染队列在成功和失败排空后都能重新运行，默认优先级与可见页相同', async () => {
+  const enqueue = createPdfRenderQueue()
+  const order = []
+  assert.equal(await enqueue(async () => 1), 1)
+  const failed = enqueue(async () => { order.push('失败页'); throw new Error('页已释放') })
+  const rejection = assert.rejects(failed, /页已释放/)
+  await Promise.resolve()
+  assert.deepEqual(order, ['失败页'])
+  await rejection
+  await Promise.all([
+    enqueue(async () => order.push(1), 1),
+    enqueue(async () => order.push(2)),
+    enqueue(async () => order.push(3), 0),
+    enqueue(async () => order.push(4)),
+  ])
+  assert.deepEqual(order, ['失败页', 2, 3, 4, 1])
 })

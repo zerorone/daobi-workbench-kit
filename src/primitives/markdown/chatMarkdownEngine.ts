@@ -1,5 +1,6 @@
 import { marked, type Renderer, type Tokens } from 'marked'
 import markedKatex from 'marked-katex-extension'
+import { convertMath, protectMarkdown } from './markdownProse.ts'
 
 export type CachedMermaidSvgHtml = string | readonly (string | null | undefined)[] | null | undefined
 
@@ -51,53 +52,29 @@ export function configureMarkedForChatMarkdown(): void {
   markedConfigured = true
 }
 
-function markdownCodeAt(markdown: string, index: number) {
-  const { block, inline } = marked.Lexer.rules
-  const tail = markdown.slice(index)
-  if (index === 0 || markdown[index - 1] === '\n') {
-    const code = block.gfm.fences.exec(tail) || block.gfm.code.exec(tail)
-    if (code) return code[0]
-  }
-  return inline.gfm.code.exec(tail)?.[0]
-}
-
-// 使用与解析器一致的围栏和行内代码规则，宿主只清理正文。最终 HTML 仍整段消毒。
 export function cleanMarkdownProse(markdown: string, clean: (text: string) => string): string {
-  const starts = /^ {0,3}(?:`{3,}|~{3,})|^ {4}|^\t|`+/gm
-  let result = ''
-  let offset = 0
-  for (let match = starts.exec(markdown); match; match = starts.exec(markdown)) {
-    const code = markdownCodeAt(markdown, match.index)
-    if (!code) continue
-    if (offset < match.index) result += clean(markdown.slice(offset, match.index))
-    result += code
-    offset = starts.lastIndex = match.index + code.length
-  }
-  return offset < markdown.length ? result + clean(markdown.slice(offset)) : result
+  const prose = protectMarkdown(markdown)
+  return prose.clean(prose.text, clean)
 }
 
 export function preprocessMathDelimiters(rawText: string): string {
   if (!rawText || typeof rawText !== 'string') return ''
-  return rawText
-    .replace(/\\\[([\s\S]*?)\\\]/g, '$$$$$1$$$$')
-    .replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$')
+  return cleanMarkdownProse(rawText, convertMath)
 }
 
 export function replaceIncompleteImageWithPlaceholder(content: string): string {
   if (!content) return ''
+  const prose = protectMarkdown(content)
+  return prose.restore(prose.tail(prose.text, replaceImageTail))
+}
 
-  const lastImgStart = content.lastIndexOf('![')
-  if (lastImgStart < 0) return content
-
-  const tail = content.slice(lastImgStart)
-  const hasBracketClose = tail.includes(']')
-  const hasParenOpen = tail.includes('(')
-  const hasParenClose = tail.includes(')')
-
-  if (!hasBracketClose || (hasParenOpen && !hasParenClose)) {
-    return content.slice(0, lastImgStart) + STREAMING_IMAGE_PLACEHOLDER
+function replaceImageTail(content: string): string {
+  const start = content.lastIndexOf('![')
+  if (start < 0) return content
+  const tail = content.slice(start)
+  if (!tail.includes(']') || (tail.includes('](') && !tail.includes(')'))) {
+    return content.slice(0, start) + STREAMING_IMAGE_PLACEHOLDER
   }
-
   return content
 }
 
@@ -106,7 +83,6 @@ const LEGACY_IMAGES_WRAPPER_RE = /<\/?images\b[^>]*>/gi
 const LEGACY_IMAGE_ORIGINAL_RE = /<image_original>([\s\S]*?)<\/image_original>/i
 const LEGACY_IMAGE_CAPTION_RE = /<image_caption>([\s\S]*?)<\/image_caption>/i
 const LEGACY_IMAGE_OCR_RE = /<image_ocr>([\s\S]*?)<\/image_ocr>/i
-const COMPLETE_MARKDOWN_CODE_RE = /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g
 const IMAGE_URL_SCHEME = '(?:https?|resource|storage|local|minio|s3|cos|tos|oss|obs|ks3)'
 const FULLWIDTH_IMAGE_OPEN_RE = new RegExp(`(!\\[[^\\]\\n]*\\])（(?=${IMAGE_URL_SCHEME}://)`, 'gi')
 const FULLWIDTH_IMAGE_CLOSE_RE = new RegExp(
@@ -117,13 +93,12 @@ const FULLWIDTH_IMAGE_CLOSE_RE = new RegExp(
 export function normalizeFullwidthMarkdownImageParentheses(content: string): string {
   if (!content || (!content.includes('（') && !content.includes('）'))) return content
 
-  const parts = content.split(COMPLETE_MARKDOWN_CODE_RE)
-  for (let i = 0; i < parts.length; i += 2) {
-    parts[i] = parts[i]
-      .replace(FULLWIDTH_IMAGE_OPEN_RE, '$1(')
-      .replace(FULLWIDTH_IMAGE_CLOSE_RE, '$1)')
-  }
-  return parts.join('')
+  const code = protectMarkdown(content, { normalizing: true })
+  return code.restore(normalizeImageParentheses(code.text))
+}
+
+function normalizeImageParentheses(content: string): string {
+  return content.replace(FULLWIDTH_IMAGE_OPEN_RE, '$1(').replace(FULLWIDTH_IMAGE_CLOSE_RE, '$1)')
 }
 
 function legacyImageField(body: string, pattern: RegExp): string {
@@ -159,35 +134,28 @@ function normalizeLegacyImageSegment(content: string): string {
 
 export function normalizeLegacyImageContextMarkup(content: string, streaming = false): string {
   if (!content) return content
-  const hasLegacyImageTag = /<\/?images?\b/i.test(content)
-  const partialTagPattern = /(^|\n)[ \t]*<i(?:m(?:a(?:g(?:e(?:[ \t][^>\n]*)?)?)?)?)?$/i
-  const hasPartialStreamingTag = streaming && partialTagPattern.test(content)
-  if (!hasLegacyImageTag && !hasPartialStreamingTag) return content
+  const prose = protectMarkdown(content)
+  return prose.restore(normalizeImageContext(prose, streaming))
+}
 
-  const parts = content.split(COMPLETE_MARKDOWN_CODE_RE)
-  for (let i = 0; i < parts.length; i += 2) {
-    parts[i] = normalizeLegacyImageSegment(parts[i])
-  }
-  if (streaming) {
-    const tailIndex = parts.length - 1
-    let tail = parts[tailIndex]
-    const openingMatches = Array.from(tail.matchAll(/<image(?:\s|>)/gi))
-    const lastOpening = openingMatches[openingMatches.length - 1]
-    if (lastOpening?.index !== undefined) {
-      tail = tail.slice(0, lastOpening.index) + STREAMING_IMAGE_PLACEHOLDER
-    } else {
-      tail = tail.replace(partialTagPattern, `$1${STREAMING_IMAGE_PLACEHOLDER}`)
-    }
-    parts[tailIndex] = tail
-  }
-  return parts.join('')
+function normalizeImageContext(prose: ReturnType<typeof protectMarkdown>, streaming: boolean): string {
+  const normalized = normalizeLegacyImageSegment(prose.text)
+  return streaming ? prose.tail(normalized, replaceLegacyTail) : normalized
+}
+
+function replaceLegacyTail(text: string): string {
+  const opening = Array.from(text.matchAll(/<image(?:\s|>)/gi)).at(-1)
+  if (opening) return text.slice(0, opening.index) + STREAMING_IMAGE_PLACEHOLDER
+  return text.replace(/(^|\n)[ \t]*<i(?:m(?:a(?:g(?:e(?:[ \t][^>\n]*)?)?)?)?)?$/i, '$1' + STREAMING_IMAGE_PLACEHOLDER)
 }
 
 export function stripTrailingStreamingHorizontalRule(content: string): string {
-  return content.replace(
-    /(^|\n)[ \t]{0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/,
-    '$1',
-  )
+  const prose = protectMarkdown(content)
+  return prose.restore(stripRule(prose.text))
+}
+
+function stripRule(content: string): string {
+  return content.replace(/(^|\n)[ \t]{0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/, '$1')
 }
 
 function maskMatches(text: string, regex: RegExp): string {
@@ -199,38 +167,24 @@ function isOdd(text: string, marker: RegExp): boolean {
   return matches ? matches.length % 2 === 1 : false
 }
 
-function maskStreamingCode(text: string, fenced: boolean): string {
-  const marker = fenced ? '```' : '`'
-  const masked = maskMatches(text, fenced ? /```[\s\S]*?```/g : /`[^`\n]*`/g)
-  if (!isOdd(masked, fenced ? /```/g : /`/g)) return masked
-  const open = masked.lastIndexOf(marker)
-  return masked.slice(0, open) + masked.slice(open).replace(/[^\n]/g, '\u0000')
-}
-
 export function closeDanglingStreamingEmphasis(text: string): string {
   if (!text || !/[*~`]/.test(text)) return text
+  const prose = protectMarkdown(text, { streaming: true })
+  return prose.restore(balanceEmphasis(prose.text))
+}
 
-  let masked = maskStreamingCode(text, true)
-  const appendInlineCode = isOdd(masked, /`/g)
-  masked = maskStreamingCode(masked, false)
-  const trailing = !appendInlineCode && masked.match(/[*~]+[ \t]*$/)
-  const working = trailing ? text.slice(0, -trailing[0].length) : text
-  if (trailing) masked = masked.slice(0, working.length)
-
-  masked = masked.replace(/^(\s*)([*+-])(\s)/gm, (_m, p1, _p2, p3) => `${p1}\u0000${p3}`)
+function balanceEmphasis(text: string): string {
+  const working = text.replace(/[*~]+[ \t]*$/, '')
+  const masked = working.replace(/^(\s*)([*+-])(\s)/gm, '$1\u0000$3')
 
   const needStrike = isOdd(masked, /~~/g)
   const withoutBold = maskMatches(masked, /\*\*/g)
   const needBold = isOdd(masked, /\*\*/g)
   const needItalic = isOdd(withoutBold, /\*/g)
 
-  return appendStreamingClosers(working, appendInlineCode, needItalic, needBold, needStrike)
-}
-
-function appendStreamingClosers(text: string, code: boolean, italic: boolean, bold: boolean, strike: boolean): string {
-  const closers = (code ? '`' : '') + (italic ? '*' : '') + (bold ? '**' : '') + (strike ? '~~' : '')
-  const body = text.trimEnd()
-  return body + closers + text.slice(body.length)
+  const closers = (needItalic ? '*' : '') + (needBold ? '**' : '') + (needStrike ? '~~' : '')
+  const body = working.trimEnd()
+  return body + closers + working.slice(body.length)
 }
 
 const FLANKING_BOLD = /(?<!\*)\*\*(?=\S)([^*\n]*?\p{P})\*\*(?=[\p{L}\p{N}])/gu
@@ -251,14 +205,15 @@ function repairFlankingEmphasisSegment(segment: string): string {
 
 export function repairFlankingEmphasis(text: string): string {
   if (!text || !/[*~]/.test(text)) return text
-  const parts = text.split(/(```[\s\S]*?```|`[^`\n]*`)/g)
-  for (let i = 0; i < parts.length; i += 2) {
-    parts[i] = repairFlankingEmphasisSegment(parts[i])
-  }
-  return parts.join('')
+  return cleanMarkdownProse(text, repairFlankingEmphasisSegment)
 }
 
 export function stripTrailingStreamingListMarker(text: string): string {
+  const prose = protectMarkdown(text)
+  return prose.restore(stripListMarker(prose.text))
+}
+
+function stripListMarker(text: string): string {
   return text.replace(/(^|\n)[ \t]*(?:[-*+]|[-=]{2,}|\d{1,9}[.)]?)[ \t]*$/, '$1')
 }
 
@@ -274,6 +229,7 @@ export function applyStreamingTailFade(html: string, tailLength = 24): string {
     if (match[1].trim()) lastMatch = match
   }
   if (!lastMatch) return html
+  if (html.lastIndexOf('<code', lastMatch.index) > html.lastIndexOf('</code>', lastMatch.index)) return html
 
   const text = lastMatch[1]
 
@@ -340,34 +296,23 @@ export function createChatMarkdownEngine<Reference>(host: ChatMarkdownHost<Refer
 
     configureMarkedForChatMarkdown()
 
-    const streamingSafeText = options.streaming
-      ? stripTrailingStreamingListMarker(stripTrailingStreamingHorizontalRule(rawText))
-      : rawText
-    const imageContextSafeText = normalizeLegacyImageContextMarkup(
-      streamingSafeText,
-      Boolean(options.streaming),
+    const streaming = Boolean(options.streaming)
+    const prepare = (value: string) => options.prepareMarkdown?.(value, options.cachedMermaidSvgHtml) ?? value
+    const normalizing = /!\[[^\]\n]*\](?:（|\([^\n]*）)|\]\(\s*sandbox:/i.test(rawText)
+    const code = protectMarkdown(rawText, { streaming, normalizing, prepareDiagram: prepare })
+    const images = normalizeImageContext(code, streaming)
+    const normalized = host.normalizeSandboxArtifactRefs(normalizeImageParentheses(images))
+    // 只有图像或沙箱引用产生了新目标，才需要对新语法重新分词。
+    const prose = normalized === code.text && !normalizing ? code : protectMarkdown(code.restore(normalized))
+    const text = streaming ? stripListMarker(stripRule(prose.text)) : prose.text
+    const { text: tagSafe, tags } = host.preserveCitationTags(prose.tail(text, host.stripIncompleteCitationTag))
+    const restored = host.restoreCitationTags(convertMath(prose.tail(tagSafe, replaceImageTail)), tags)
+    const inline = host.joinCitationTagsToPreviousLine(restored)
+    const balanced = streaming ? stripListMarker(balanceEmphasis(inline)) : inline
+    const { content, htmlSnippets } = host.extractCitationHtmlPlaceholders(
+      repairFlankingEmphasisSegment(prepare(balanced)), options.knowledgeReferences,
     )
-    const citationSafeText = host.stripIncompleteCitationTag(imageContextSafeText)
-    const { text: tagSafe, tags } = host.preserveCitationTags(citationSafeText)
-    const normalizedImageMarkdown = normalizeFullwidthMarkdownImageParentheses(tagSafe)
-
-    const artifactSafe = host.normalizeSandboxArtifactRefs(normalizedImageMarkdown)
-    const imageSafe = replaceIncompleteImageWithPlaceholder(artifactSafe)
-    const mathSafe = preprocessMathDelimiters(imageSafe)
-    const restoredTags = host.restoreCitationTags(mathSafe, tags)
-    const inlineTags = host.joinCitationTagsToPreviousLine(restoredTags)
-
-    const balancedInline = options.streaming
-      ? stripTrailingStreamingListMarker(closeDanglingStreamingEmphasis(inlineTags))
-      : inlineTags
-    const preparedMarkdown = options.prepareMarkdown
-      ? options.prepareMarkdown(balancedInline, options.cachedMermaidSvgHtml)
-      : balancedInline
-    const flankingSafeMarkdown = repairFlankingEmphasis(preparedMarkdown)
-
-    const { content: markdownWithPlaceholders, htmlSnippets } =
-      host.extractCitationHtmlPlaceholders(flankingSafeMarkdown, options.knowledgeReferences)
-    const escapedMarkdown = cleanMarkdownProse(markdownWithPlaceholders, options.escapeMarkdown)
+    const escapedMarkdown = prose.clean(content, options.escapeMarkdown)
     const html = marked.parse(escapedMarkdown, {
       renderer: options.renderer,
       breaks: true,

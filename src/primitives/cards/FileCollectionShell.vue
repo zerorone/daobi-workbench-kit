@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import FileViewToggle, { type FileViewMode } from './FileViewToggle.vue'
 
-const props = defineProps<{ hideToggle?: boolean }>()
+const props = defineProps<{ hideToggle?: boolean; scrollable?: boolean }>()
 defineSlots<{
   heading?(): unknown
   default(props: { grid: boolean }): unknown
@@ -17,7 +17,7 @@ const grid = computed(() => !props.hideToggle && viewMode.value === 'grid')
       <slot name="heading" />
       <FileViewToggle v-model="viewMode" />
     </div>
-    <div class="results-list" :class="{ 'file-results__grid': grid }">
+    <div class="results-list" :class="{ 'file-results__grid': grid, 'results-list--scrollable': scrollable }">
       <slot :grid="grid" />
     </div>
   </div>
@@ -28,5 +28,6 @@ const grid = computed(() => !props.hideToggle && viewMode.value === 'grid')
 .file-results__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
 .file-results__toolbar > :last-child { margin-inline-start: auto; }
 .results-list { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
+.results-list--scrollable { max-height: 320px; overflow: auto; }
 .file-results__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 184px), 1fr)); gap: 8px; }
 </style>

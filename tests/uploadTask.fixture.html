@@ -41,8 +41,8 @@ const state = reactive({
   items: [
     { id: '1', batchId: 'a', name: '介绍.pdf', relativePath: '上册/介绍.pdf', transfer: 'uploading', loaded: 25 },
     { id: '2', batchId: 'b', name: '试卷.pdf', transfer: 'failed', error: '空间不足' },
-    { id: '3', batchId: 'a', name: '阅读.pdf', transfer: 'uploaded', knowledgeId: 'k3', parseStatus: 'finalizing' },
-    { id: '4', batchId: 'b', name: '复习.pdf', transfer: 'duplicate', knowledgeId: 'k4' },
+    { id: '3', batchId: 'a', name: '阅读.pdf', transfer: 'uploaded', resourceId: 'k3', parseStatus: 'finalizing' },
+    { id: '4', batchId: 'b', name: '复习.pdf', transfer: 'duplicate', resourceId: 'k4' },
     { id: '5', batchId: 'a', name: '附录.pdf', transfer: 'queued' },
   ].map(row => ({ relativePath: '', size: 100, loaded: 0, ...row })),
 })
@@ -53,7 +53,7 @@ const app = createApp({
   render: () => rowOnly ? h(UploadTaskRowView, { item: state.items[0], labels, ...formatters }) : h(UploadTaskPanelView, {
     ...state, summary: summarizeItems(state.items), batches, labels, ...formatters,
     onCancel: id => events.push(['cancel', id]), onRetry: id => events.push(['retry', id]),
-    onOpen: item => events.push(['open', item.batchId, item.knowledgeId]),
+    onOpen: item => events.push(['open', item.batchId, item.resourceId]),
     onCancelAll: () => events.push('cancelAll'), onRetryFailed: () => events.push('retryFailed'),
     onToggleCollapsed: () => { state.collapsed = !state.collapsed },
     onDismiss: () => { events.push('dismiss'); state.visible = false },
