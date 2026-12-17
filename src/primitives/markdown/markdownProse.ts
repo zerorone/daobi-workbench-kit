@@ -1,4 +1,4 @@
-import { marked, type Token } from 'marked'
+import { marked, type Token, type Tokens } from 'marked'
 
 // 列表和引用中的 raw 已剥掉行首标记。按行定位到原文，保留缩进、引用层级和原换行。
 function sourceSpan(source: string, raw: string, cursor: number) {
@@ -7,18 +7,21 @@ function sourceSpan(source: string, raw: string, cursor: number) {
   if (start < 0) return
   let end = start + lines[0].length
   for (const line of lines.slice(1)) {
-    const next = source.indexOf('\n', end) + 1
-    if (!next) return
-    const offset = source.indexOf(line, next)
+    const offset = nextLineOffset(source, line, end)
     if (offset < 0) return
     end = offset + line.length
   }
   return { start, end }
 }
 
+function nextLineOffset(source: string, line: string, end: number) {
+  const newline = source.indexOf('\n', end)
+  return newline < 0 ? -1 : source.indexOf(line, newline + 1)
+}
+
 function children(token: Token): Token[] {
   if (token.type === 'list') return token.items
-  if (token.type === 'table') return [...token.header, ...token.rows.flat()].flatMap(cell => cell.tokens)
+
   // 引用会在最终解析前被宿主提取，不能让它作为 HTML 块吞掉后续 Markdown。
   if (token.type === 'html' && token.block && /^\s*<(?:kb|web)\b/i.test(token.raw)) {
     const rest = token.raw.replace(/^(?:[ \t]*<(?:kb|web)\b[^>]*>[ \t]*\n)+/i, '')
@@ -46,6 +49,37 @@ function streamingCode(text: string, start: number) {
   return { start: start + open.index, end: start + open.index + body.length, closer: open[0] }
 }
 
+// Marked 只在表格中移除转义竖线前的最后一个反斜杠。记录分词后的每个边界在原行的位置。
+function tableLine(raw: string) {
+  const offsets = [0]
+  let text = ''
+  let escaped = false
+  for (let i = 0; i < raw.length; i++) {
+    if (escaped && raw[i] === '|') {
+      text = text.slice(0, -1)
+      offsets.pop()
+    }
+    escaped = raw[i] === '\\' && !escaped
+    text += raw[i]
+    offsets.push(i + 1)
+  }
+  return { text, offsets }
+}
+
+function* tableParts(source: string, token: Tokens.Table, cursor: number, normalizing: boolean): Generator<Span> {
+  const lines = token.raw.split('\n')
+  for (const [row, cells] of [token.header, ...token.rows].entries()) {
+    const raw = lines[row ? row + 1 : 0]
+    const start = source.indexOf(raw, cursor)
+    cursor = start + raw.length
+    const { text, offsets } = tableLine(raw)
+    const tokens = cells.flatMap(cell => cell.tokens)
+    for (const part of protectedParts(text, tokens, 0, normalizing)) {
+      yield { start: start + offsets[part.start], end: start + offsets[part.end] }
+    }
+  }
+}
+
 function* protectedParts(source: string, tokens: Token[], cursor: number, normalizing: boolean): Generator<Span> {
   for (const token of tokens) {
     const raw = token.raw.replace(/\n+$/, '')
@@ -56,6 +90,7 @@ function* protectedParts(source: string, tokens: Token[], cursor: number, normal
     if (token.type === 'code') yield { ...span, block: true, diagram: token.lang === 'mermaid' }
     else if (token.type === 'codespan' || token.type === 'def') yield span
     else if (token.type === 'link' || token.type === 'image') yield* linkParts(source, token, span, normalizing)
+    else if (token.type === 'table') yield* tableParts(source, token as Tokens.Table, span.start, normalizing)
     else yield* protectedParts(source, children(token), span.start, normalizing)
   }
 }

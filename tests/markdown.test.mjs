@@ -40,6 +40,30 @@ test('表格转义竖线后正文仍可清理，同一单元格的代码和链�
   assert.match(html, /<td>文\|本 <code>run\(\)<\/code> <a href="local:\/\/file\(\)">课件<\/a><\/td>/)
 })
 
+test('转义竖线的表格按原文定位每个目标和代码，同文及引用内多行不串位', () => {
+  for (const count of [1, 3]) {
+    const pipe = '\\'.repeat(count) + '|'
+    const target = 'local://asset' + pipe + uuid + '/mcp_read_file()'
+    const code = '`x' + pipe + 'run()`'
+    const cell = '[文' + pipe + '字()](' + target + ') ![图' + pipe + '片()](' + target + ') ' + code
+    const row = '> | ' + cell + ' | ' + cell + ' | 正文() |'
+    const table = [row, '> | --- | --- | --- |', row, row].join('\r\n')
+    const expected = table.replaceAll('字()', '字').replaceAll('片()', '片').replaceAll('正文()', '正文')
+    assert.equal(cleanMarkdownProse(table, cleanDisplay), expected)
+    for (const streaming of [false, true]) {
+      const html = renderChatMarkdown(table, { ...chatOptions, streaming })
+      assert.equal(html.split(uuid).length - 1, 12)
+      assert.equal(html.split('run()').length - 1, 6)
+      assert.doesNotMatch(html, /正文\(\)|字\(\)|片\(\)/)
+    }
+  }
+})
+
+test('偶数反斜杠后仍然分列，下一格和表外的代码不丢反斜杠', () => {
+  const block = '| 甲 | 乙 |\n|---|---|\n| 正文()\\\\| `x\\|run()` |\n\n`表外\\|run()`'
+  assert.equal(cleanMarkdownProse(block, cleanDisplay), block.replace('正文()', '正文'))
+})
+
 test('同文目标按语法位置保护，保留原换行，公开预处理器共用相同边界', () => {
   assert.equal(cleanMarkdownProse('正文() [空]()', cleanDisplay), '正文 [空]()')
   assert.equal(cleanMarkdownProse('(run()) [同名](run())', cleanDisplay), '(run) [同名](run())')

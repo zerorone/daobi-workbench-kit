@@ -7,6 +7,7 @@ export type WorkbenchThemeMode = 'light' | 'dark'
 export { default as EmptyState } from './components/EmptyState.vue'
 export { default as UploadTaskPanelView, type UploadTaskPanelLabels } from './primitives/upload/UploadTaskPanelView.vue'
 export * from './primitives/upload/uploadProgress'
+export { createUploadTransfers } from './primitives/upload/uploadTransfers'
 
 export {
   createAuthRefreshQueue, isStreamAuthError, StreamAuthError,
