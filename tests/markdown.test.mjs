@@ -24,6 +24,22 @@ const cleanDisplay = text => text.replaceAll(uuid, '').replaceAll('()', '').repl
 const sanitize = html => html.replaceAll('待消毒', '已消毒')
 const chatOptions = { renderer: createChatMarkdownRenderer(), escapeMarkdown: cleanDisplay, sanitizeHtml: sanitize }
 
+test('空白或缺失的消息跳过宿主处理，原文含占位符时仍逐段还原代码和目标', () => {
+  const reject = () => assert.fail('空消息不应进入宿主处理')
+  for (const input of [null, undefined, '', ' \t\n']) {
+    assert.equal(renderChatMarkdown(input, { ...chatOptions, escapeMarkdown: reject, sanitizeHtml: reject }), '')
+  }
+  const source = '\uE0000\uE001 原文() `run()` [文件()](local://file())'
+  assert.equal(cleanMarkdownProse(source, cleanDisplay), '\uE0000\uE001 原文 `run()` [文件](local://file())')
+})
+
+test('表格转义竖线后正文仍可清理，同一单元格的代码和链接目标原样保留', () => {
+  const source = '| 标题 |\r\n| --- |\r\n| 文\\|本() `run()` [课件()](local://file()) |'
+  const html = renderChatMarkdown(source, chatOptions)
+  assert.match(html, /<div class="chat-markdown-table"><table>/)
+  assert.match(html, /<td>文\|本 <code>run\(\)<\/code> <a href="local:\/\/file\(\)">课件<\/a><\/td>/)
+})
+
 test('同文目标按语法位置保护，保留原换行，公开预处理器共用相同边界', () => {
   assert.equal(cleanMarkdownProse('正文() [空]()', cleanDisplay), '正文 [空]()')
   assert.equal(cleanMarkdownProse('(run()) [同名](run())', cleanDisplay), '(run) [同名](run())')

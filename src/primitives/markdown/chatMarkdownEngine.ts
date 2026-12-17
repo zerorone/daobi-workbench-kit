@@ -289,6 +289,28 @@ export function markStandaloneStrongParagraphs(html: string): string {
   )
 }
 
+function prepareChatMarkdown<Reference>(
+  rawText: string, host: ChatMarkdownHost<Reference>, options: RenderChatMarkdownOptions<Reference>,
+) {
+  const streaming = Boolean(options.streaming)
+  const prepare = (value: string) => options.prepareMarkdown?.(value, options.cachedMermaidSvgHtml) ?? value
+  const normalizing = /!\[[^\]\n]*\](?:（|\([^\n]*）)|\]\(\s*sandbox:/i.test(rawText)
+  const code = protectMarkdown(rawText, { streaming, normalizing, prepareDiagram: prepare })
+  const images = normalizeImageContext(code, streaming)
+  const normalized = host.normalizeSandboxArtifactRefs(normalizeImageParentheses(images))
+  // 只有图像或沙箱引用产生了新目标，才需要对新语法重新分词。
+  const prose = normalized === code.text && !normalizing ? code : protectMarkdown(code.restore(normalized))
+  const text = streaming ? stripListMarker(stripRule(prose.text)) : prose.text
+  const { text: tagSafe, tags } = host.preserveCitationTags(prose.tail(text, host.stripIncompleteCitationTag))
+  const restored = host.restoreCitationTags(convertMath(prose.tail(tagSafe, replaceImageTail)), tags)
+  const inline = host.joinCitationTagsToPreviousLine(restored)
+  const balanced = streaming ? stripListMarker(balanceEmphasis(inline)) : inline
+  const { content, htmlSnippets } = host.extractCitationHtmlPlaceholders(
+    repairFlankingEmphasisSegment(prepare(balanced)), options.knowledgeReferences,
+  )
+  return { escapedMarkdown: prose.clean(content, options.escapeMarkdown), htmlSnippets }
+}
+
 export function createChatMarkdownEngine<Reference>(host: ChatMarkdownHost<Reference>) {
   return function renderChatMarkdown(rawMarkdown: unknown, options: RenderChatMarkdownOptions<Reference>): string {
     const rawText = String(rawMarkdown || '')
@@ -296,23 +318,7 @@ export function createChatMarkdownEngine<Reference>(host: ChatMarkdownHost<Refer
 
     configureMarkedForChatMarkdown()
 
-    const streaming = Boolean(options.streaming)
-    const prepare = (value: string) => options.prepareMarkdown?.(value, options.cachedMermaidSvgHtml) ?? value
-    const normalizing = /!\[[^\]\n]*\](?:（|\([^\n]*）)|\]\(\s*sandbox:/i.test(rawText)
-    const code = protectMarkdown(rawText, { streaming, normalizing, prepareDiagram: prepare })
-    const images = normalizeImageContext(code, streaming)
-    const normalized = host.normalizeSandboxArtifactRefs(normalizeImageParentheses(images))
-    // 只有图像或沙箱引用产生了新目标，才需要对新语法重新分词。
-    const prose = normalized === code.text && !normalizing ? code : protectMarkdown(code.restore(normalized))
-    const text = streaming ? stripListMarker(stripRule(prose.text)) : prose.text
-    const { text: tagSafe, tags } = host.preserveCitationTags(prose.tail(text, host.stripIncompleteCitationTag))
-    const restored = host.restoreCitationTags(convertMath(prose.tail(tagSafe, replaceImageTail)), tags)
-    const inline = host.joinCitationTagsToPreviousLine(restored)
-    const balanced = streaming ? stripListMarker(balanceEmphasis(inline)) : inline
-    const { content, htmlSnippets } = host.extractCitationHtmlPlaceholders(
-      repairFlankingEmphasisSegment(prepare(balanced)), options.knowledgeReferences,
-    )
-    const escapedMarkdown = prose.clean(content, options.escapeMarkdown)
+    const { escapedMarkdown, htmlSnippets } = prepareChatMarkdown(rawText, host, options)
     const html = marked.parse(escapedMarkdown, {
       renderer: options.renderer,
       breaks: true,

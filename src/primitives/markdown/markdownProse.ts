@@ -97,7 +97,10 @@ export function protectMarkdown(source: string, options: {
   for (const span of protectedParts(source, tokens, 0, Boolean(options.normalizing))) protect(span)
   const pending = options.streaming && streamingCode(source.slice(cursor), cursor)
   if (pending) protect(pending, pending.closer)
-  text += source.slice(cursor)
+  return protectedProse(text + source.slice(cursor), marker, originals)
+}
+
+function protectedProse(text: string, marker: RegExp, originals: string[]) {
   return {
     text,
     restore: (value: string) => value.replace(marker, (_, index) => originals[index]),
