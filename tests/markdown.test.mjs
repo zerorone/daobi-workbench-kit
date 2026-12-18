@@ -67,6 +67,34 @@ test('无首尾竖线的表格首字符就是代码或图片，单元格边界�
   assert.equal(cleanMarkdownProse(body, cleanDisplay), expected)
 })
 
+test('引用后的表格从行首保护代码，链接名称仍可清理', () => {
+  const code = '`run() ' + uuid + '`'
+  const table = ['<kb id="a"/>', code + ' | 标题()', '---|---', code + ' | [名字()](/file/' + uuid + ')'].join('\n')
+  assert.equal(cleanMarkdownProse(table, cleanDisplay), table.replace('标题()', '标题').replace('名字()', '名字'))
+})
+
+test('转义的竖线只属于链接文字，重复行中的目标原样保留', () => {
+  const link = '[甲\\|乙()](/x/' + uuid + ')'
+  const table = [link + '|文字()', '---|---', link + '|[名字()](/file/' + uuid + ')'].join('\n')
+  assert.equal(cleanMarkdownProse(table, cleanDisplay), table.replaceAll('()', ''))
+})
+
+test('表头转义的反引号属于正文，下一行同文代码仍受保护', () => {
+  const code = '`run() ' + uuid + '`'
+  const row = code + '|[名字()](/file/' + uuid + ')'
+  const table = ['\\' + code + '|文字()', '---|---', row].join('\n')
+  assert.equal(cleanMarkdownProse(table, cleanDisplay), ['\\`run `|文字', '---|---', row.replace('名字()', '名字')].join('\n'))
+})
+
+test('两段代码之间的未完成图片不替换为尾部占位', () => {
+  const text = '`run()` ![未完 `run()` 尾()'
+  assert.equal(replaceIncompleteImageWithPlaceholder(text), text)
+})
+
+test('流式行内代码遇到不同宽度的结束符保留原文', () => {
+  assert.equal(closeDanglingStreamingEmphasis('甲 `` .`'), '甲 `` .`')
+})
+
 test('偶数反斜杠后仍然分列，下一格和表外的代码不丢反斜杠', () => {
   const block = '| 甲 | 乙 |\n|---|---|\n| 正文()\\\\| `x\\|run()` |\n\n`表外\\|run()`'
   assert.equal(cleanMarkdownProse(block, cleanDisplay), block.replace('正文()', '正文'))
