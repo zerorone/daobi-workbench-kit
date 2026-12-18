@@ -89,9 +89,9 @@ class Transfers<T extends Payload> {
     this.pump()
   }
 
-  add = (batchId: string, uploads: T[]) => {
+  add(batchId: string, uploads: T[]) {
     for (const payload of uploads) {
-      const id = 'upload-' + batchId + '-' + this.sequence++
+      const id = `upload-${batchId}-${this.sequence++}`
       const { name, webkitRelativePath, size } = payload.file
       this.attempts.set(id, { payload })
       this.items.push({ id, batchId, name, relativePath: webkitRelativePath || '', size, loaded: 0, transfer: 'queued' })
@@ -99,12 +99,12 @@ class Transfers<T extends Payload> {
     this.pump()
   }
 
-  cancel = (id: string) => {
+  cancel(id: string) {
     const item = this.items.find(row => row.id === id)
     if (!item || !active(item) || itemPhase(item) === 'saving') return
     item.transfer = 'cancelled'
     item.loaded = 0
-    const controller = this.attempts.get(id)?.controller
+    const controller = this.attempts.get(id)!.controller
     if (controller) controller.abort()
     else {
       const group = this.groupOf(item)
@@ -114,11 +114,11 @@ class Transfers<T extends Payload> {
     }
   }
 
-  cancelAll = () => {
+  cancelAll() {
     for (const item of this.items) this.cancel(item.id)
   }
 
-  retry = (id: string) => {
+  retry(id: string) {
     const item = this.items.find(row => row.id === id)
     if (!item || (item.transfer !== 'failed' && item.transfer !== 'cancelled')) return
     item.transfer = 'queued'
@@ -127,11 +127,11 @@ class Transfers<T extends Payload> {
     this.pump()
   }
 
-  retryFailed = () => {
+  retryFailed() {
     for (const item of this.items) this.retry(item.id)
   }
 
-  clear = () => {
+  clear() {
     const groups = new Set(this.items.filter(active).map(item => this.groupOf(item)))
     for (const item of this.items) {
       const attempt = this.attempts.get(item.id)
@@ -144,5 +144,13 @@ class Transfers<T extends Payload> {
 }
 
 export function createUploadTransfers<T extends Payload>(items: UploadItem[], options: TransferOptions<T>) {
-  return new Transfers(items, options)
+  const queue = new Transfers(items, options)
+  return {
+    add: queue.add.bind(queue),
+    cancel: queue.cancel.bind(queue),
+    cancelAll: queue.cancelAll.bind(queue),
+    retry: queue.retry.bind(queue),
+    retryFailed: queue.retryFailed.bind(queue),
+    clear: queue.clear.bind(queue),
+  }
 }

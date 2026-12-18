@@ -20,6 +20,44 @@ function setup() {
 }
 const file = (name, size = 100) => ({ file: { name, size } })
 
+test('面板独立持有的回调只操作所属队列，重试恢复相对路径和相同文件', async () => {
+  const { transfers, calls, items, ends } = setup()
+  const { add, cancel, cancelAll, retry, retryFailed, clear } = transfers
+  const input = file('乙', 70)
+  input.file.webkitRelativePath = '目录/乙'
+  add('a-1', [file('甲'), input])
+  const [first, second] = items
+  assert.deepEqual(items.map(item => item.loaded), [0, 0])
+  assert.equal(new Set(items.map(item => item.id)).size, 2)
+  cancel('不存在')
+  retry('不存在')
+  retry(first.id)
+  assert.equal(calls.length, 2)
+  calls[1].progress(0.5)
+  cancel(second.id)
+  assert.equal(calls[0].signal.aborted, false)
+  assert.equal(calls[1].signal.aborted, true)
+  assert.equal(second.loaded, 0)
+  assert.equal(first.relativePath, '')
+  calls[1].reject({ kind: 'failed' })
+  await flush()
+  retry(second.id)
+  assert.equal(second.loaded, 0)
+  assert.equal(calls[2].payload, input)
+  assert.equal(second.relativePath, '目录/乙')
+  assert.equal(second.transfer, 'uploading')
+  cancelAll()
+  calls[0].reject({ kind: 'failed' })
+  calls[2].reject({ kind: 'failed' })
+  await flush()
+  assert.deepEqual(items.map(item => item.transfer), ['cancelled', 'cancelled'])
+  retryFailed()
+  assert.equal(calls.length, 5)
+  clear()
+  assert.deepEqual(items, [])
+  assert.deepEqual(ends.at(-1), ['a', { uploaded: false, settled: true }])
+})
+
 test('按组与大小串行，同组取消后再试，已失效的进度和成功结果不写回', async () => {
   const { transfers, calls, items, ends } = setup()
   transfers.add('a-1', [file('甲'), file('乙')])
@@ -81,6 +119,8 @@ test('完成后不再接受进度，默认解析中，已成功的行不能重�
   assert.equal(item.loaded, 100)
   assert.equal(item.parseStatus, 'pending')
   assert.equal(calls.length, 1)
+  transfers.clear()
+  assert.equal(items.length, 0)
 })
 
 test('取消后允许重试，清空只中止未发完的传输，迟到的保存成功仍通知所属组', async () => {

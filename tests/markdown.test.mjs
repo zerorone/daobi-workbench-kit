@@ -59,6 +59,14 @@ test('转义竖线的表格按原文定位每个目标和代码，同文及引�
   }
 })
 
+test('无首尾竖线的表格首字符就是代码或图片，单元格边界不吞前后正文', () => {
+  const code = '`run()`'
+  const image = '![图()](local://' + uuid + '/mcp_read_file())'
+  const body = [code + ' | 正文()', '--- | ---', image + ' | ' + code, code + '|尾()'].join('\n')
+  const expected = body.replace('正文()', '正文').replace('图()', '图').replace('尾()', '尾')
+  assert.equal(cleanMarkdownProse(body, cleanDisplay), expected)
+})
+
 test('偶数反斜杠后仍然分列，下一格和表外的代码不丢反斜杠', () => {
   const block = '| 甲 | 乙 |\n|---|---|\n| 正文()\\\\| `x\\|run()` |\n\n`表外\\|run()`'
   assert.equal(cleanMarkdownProse(block, cleanDisplay), block.replace('正文()', '正文'))

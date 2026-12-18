@@ -66,40 +66,49 @@ function tableLine(raw: string) {
   return { text, offsets }
 }
 
-function* tableParts(source: string, token: Tokens.Table, cursor: number, normalizing: boolean): Generator<Span> {
+type Protect = (span: Span) => void
+
+function tableParts(source: string, token: Tokens.Table, cursor: number, normalizing: boolean, protect: Protect) {
   const lines = token.raw.split('\n')
   for (const [row, cells] of [token.header, ...token.rows].entries()) {
     const raw = lines[row ? row + 1 : 0]
     const start = source.indexOf(raw, cursor)
     cursor = start + raw.length
     const { text, offsets } = tableLine(raw)
-    const tokens = cells.flatMap(cell => cell.tokens)
-    for (const part of protectedParts(text, tokens, 0, normalizing)) {
-      yield { start: start + offsets[part.start], end: start + offsets[part.end] }
-    }
+    protectedParts(text, cells.flatMap(cell => cell.tokens), 0, normalizing, part => {
+      protect({ start: start + offsets[part.start], end: start + offsets[part.end] })
+    })
   }
 }
 
-function* protectedParts(source: string, tokens: Token[], cursor: number, normalizing: boolean): Generator<Span> {
+function protectedParts(source: string, tokens: Token[], cursor: number, normalizing: boolean, protect: Protect) {
   for (const token of tokens) {
     const raw = token.raw.replace(/\n+$/, '')
     if (!raw) continue
     const span = sourceSpan(source, raw, cursor)
     if (!span) continue
     cursor = span.end
-    if (token.type === 'code') yield { ...span, block: true, diagram: token.lang === 'mermaid' }
-    else if (token.type === 'codespan' || token.type === 'def') yield span
-    else if (token.type === 'link' || token.type === 'image') yield* linkParts(source, token, span, normalizing)
-    else if (token.type === 'table') yield* tableParts(source, token as Tokens.Table, span.start, normalizing)
-    else yield* protectedParts(source, children(token), span.start, normalizing)
+    protectToken(source, token, span, normalizing, protect)
   }
 }
 
-function* linkParts(source: string, token: Token, span: Span, normalizing: boolean): Generator<Span> {
+function protectToken(source: string, token: Token, span: Span, normalizing: boolean, protect: Protect) {
+  switch (token.type) {
+    case 'code': return protect({ ...span, block: true, diagram: token.lang === 'mermaid' })
+    case 'codespan':
+    case 'def': return protect(span)
+    case 'link':
+    case 'image': return linkParts(source, token, span, normalizing, protect)
+    case 'table': return tableParts(source, token as Tokens.Table, span.start, normalizing, protect)
+    default: return protectedParts(source, children(token), span.start, normalizing, protect)
+  }
+}
+
+function linkParts(source: string, token: Token, span: Span, normalizing: boolean, protect: Protect) {
   const offset = targetOffset(token.raw)
-  if (offset) yield* protectedParts(source, children(token), span.start, normalizing)
+  if (offset) protectedParts(source, children(token), span.start, normalizing, protect)
   if (normalizing && (!offset || /^sandbox:/i.test(token.raw.slice(offset + 1).trimStart()))) return
-  yield { start: offset ? span.end - (token.raw.length - offset) : span.start, end: span.end }
+  protect({ start: offset ? span.end - (token.raw.length - offset) : span.start, end: span.end })
 }
 
 // 围栏结束后紧跟引用时，合行逻辑不能把引用接到围栏末尾。
@@ -129,7 +138,7 @@ export function protectMarkdown(source: string, options: {
     cursor = span.end + lineBreaks.length
   }
   const tokens = marked.lexer(source, { gfm: true, breaks: true })
-  for (const span of protectedParts(source, tokens, 0, Boolean(options.normalizing))) protect(span)
+  protectedParts(source, tokens, 0, Boolean(options.normalizing), protect)
   const pending = options.streaming && streamingCode(source.slice(cursor), cursor)
   if (pending) protect(pending, pending.closer)
   return protectedProse(text + source.slice(cursor), marker, originals)
