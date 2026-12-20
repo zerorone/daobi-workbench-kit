@@ -49,7 +49,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, Teleport, Transition, watch } from 'vue'
 import { Button as TButton } from 'tdesign-vue-next'
 import { CloseIcon } from 'tdesign-icons-vue-next'
 import {

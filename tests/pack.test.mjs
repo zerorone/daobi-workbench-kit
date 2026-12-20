@@ -48,6 +48,13 @@ test('打包验收接受具有完整导出和正确源码提交的测试归档',
   assert.doesNotThrow(() => verifyPackContents(tarFixture(t), identity))
 })
 
+test('打包验收拒绝混入没有源码的历史声明', t => {
+  const extra = 'dist/components/Removed.d.ts'
+  assert.throws(() => verifyPackContents(tarFixture(t, { [extra]: 'export {}' }), identity), {
+    message: '归档包含非预期声明 package/' + extra,
+  })
+})
+
 const sharedStyles = [
   'dropdown-menu', 'markdown', 'chat-markdown', 'chat-hljs', 'chat-hljs-dark', 'artifact-file-icon',
   'chat-message-shared', 'chat-resource-chips', 'chat-citations', 'chat-timeline-loading', 'suggested-questions',
@@ -70,8 +77,8 @@ test('打包验收拒绝缺少包内来源、EmptyState 声明或兼容样式的
     /缺少.*dist\/provenance\.json/,
   )
   assert.throws(
-    () => verifyPackContents(tarFixture(t, { 'dist/components/EmptyState.vue.d.ts': null }), identity),
-    /缺少.*EmptyState\.vue\.d\.ts/,
+    () => verifyPackContents(tarFixture(t, { 'dist/components/EmptyState.d.vue.ts': null }), identity),
+    /缺少.*EmptyState\.d\.vue\.ts/,
   )
   assert.throws(
     () => verifyPackContents(tarFixture(t, { 'dist/theme/legacy.css': null }), identity),
@@ -80,7 +87,7 @@ test('打包验收拒绝缺少包内来源、EmptyState 声明或兼容样式的
 })
 
 for (const declaration of [
-  'DocumentCardImage.vue.d.ts',
+  'DocumentCardImage.d.vue.ts',
   'documentCardImages.d.ts',
   'observeDocumentCardImage.d.ts',
   'mediaPool.d.ts',
@@ -88,7 +95,7 @@ for (const declaration of [
   'protectedRichMedia.d.ts',
   'useProtectedImageRecovery.d.ts',
   'observeElementVisibility.d.ts',
-  'MediaImage.vue.d.ts',
+  'MediaImage.d.vue.ts',
   'copyImageToClipboard.d.ts',
   'useImageCopyAction.d.ts',
 ]) {
@@ -102,10 +109,10 @@ for (const declaration of [
 }
 
 for (const declaration of [
-  'shell/PanelResizeHandle.vue.d.ts',
-  'shell/SettingsModalShell.vue.d.ts',
-  'shell/SettingDrawer.vue.d.ts',
-  'shell/SpotlightGuide.vue.d.ts',
+  'shell/PanelResizeHandle.d.vue.ts',
+  'shell/SettingsModalShell.d.vue.ts',
+  'shell/SettingDrawer.d.vue.ts',
+  'shell/SpotlightGuide.d.vue.ts',
   'shell/spotlightGuide.d.ts',
   'shell/useModalShell.d.ts',
   'shell/useMarqueeSelect.d.ts',
@@ -117,8 +124,8 @@ for (const declaration of [
   'chat/sessionSidebarSourceFilter.d.ts',
   'chat/chatQuestionMinimap.d.ts',
   'chat/useChatQuestionMinimap.d.ts',
-  'chat/SessionSourceFilter.vue.d.ts',
-  'chat/ChatQuestionMinimap.vue.d.ts',
+  'chat/SessionSourceFilter.d.vue.ts',
+  'chat/ChatQuestionMinimap.d.vue.ts',
   'chat/htmlEscape.d.ts',
   'chat/citationMarkdown.d.ts',
   'chat/steerStreamFork.d.ts',
@@ -134,10 +141,10 @@ for (const declaration of [
   'motion/useTypewriter.d.ts',
   'motion/useTextChangeMotion.d.ts',
   'motion/useFaveBurst.d.ts',
-  'cards/FacetFilterBar.vue.d.ts',
-  'cards/FaveToggle.vue.d.ts',
-  'cards/FileViewToggle.vue.d.ts',
-  'cards/MasonryCardWall.vue.d.ts',
+  'cards/FacetFilterBar.d.vue.ts',
+  'cards/FaveToggle.d.vue.ts',
+  'cards/FileViewToggle.d.vue.ts',
+  'cards/MasonryCardWall.d.vue.ts',
 ]) {
   const path = `dist/primitives/${declaration}`
   test(`打包验收拒绝缺少 ${declaration} 的归档`, (t) => {
@@ -150,7 +157,7 @@ for (const declaration of [
 
 for (const path of [
   ...sharedStyles.map(name => 'dist/styles/' + name + '.less'),
-  'dist/components/AgentAvatar.vue.d.ts',
+  'dist/components/AgentAvatar.d.vue.ts',
   'dist/markdown.js', 'dist/markdown.d.ts', 'dist/pdf.js', 'dist/pdf.d.ts',
 ]) {
   test(`打包验收拒绝缺少 ${path} 的归档`, (t) => {

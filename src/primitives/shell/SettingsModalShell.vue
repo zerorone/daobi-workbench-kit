@@ -55,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, Teleport, Transition } from 'vue'
 import { Loading as TLoading } from 'tdesign-vue-next'
 
 export interface SettingsModalNavItem {

@@ -7,22 +7,17 @@ export default defineConfig({
   build: {
     lib: {
       entry: {
-        index: resolve(__dirname, 'src/index.ts'),
-        markdown: resolve(__dirname, 'src/markdown.ts'),
-        pdf: resolve(__dirname, 'src/pdf.ts'),
+        index: resolve(import.meta.dirname, 'src/index.ts'),
+        markdown: resolve(import.meta.dirname, 'src/markdown.ts'),
+        pdf: resolve(import.meta.dirname, 'src/pdf.ts'),
       },
       formats: ['es'],
       fileName: (_format, name) => name + '.js',
+      cssFileName: 'style',
     },
     cssCodeSplit: false,
-    rollupOptions: {
+    rolldownOptions: {
       external: /^(?:vue|tdesign-vue-next|tdesign-icons-vue-next|pdfjs-dist|marked|marked-katex-extension|katex|dompurify|highlight\.js|mermaid)(?:\/|$)/,
-      output: {
-        assetFileNames: (assetInfo) => {
-          if (assetInfo.names?.some((n) => n.endsWith('.css'))) return 'style.css'
-          return 'assets/[name]-[hash][extname]'
-        },
-      },
     },
   },
 })

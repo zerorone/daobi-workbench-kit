@@ -8,7 +8,7 @@ const input = readdirSync('tests').filter(name => name.endsWith('.fixture.html')
 await build({
   configFile: false,
   plugins: [vue()],
-  build: { outDir, target: 'esnext', rollupOptions: { input } },
+  build: { outDir, target: 'esnext', rolldownOptions: { input } },
 })
 for (const asset of ['build/pdf.worker.min.mjs', 'cmaps', 'standard_fonts', 'wasm', 'iccs']) {
   cpSync('node_modules/pdfjs-dist/' + asset, outDir + '/pdfjs/' + asset, { recursive: true })

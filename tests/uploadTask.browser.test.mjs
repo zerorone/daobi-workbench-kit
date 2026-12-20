@@ -11,6 +11,19 @@ const start = t => startMediaTestBrowser(t, '', '/tests/uploadTask.fixture.html'
 const button = (root, name) => root.getByRole('button', { name, exact: true })
 const blocksLeave = page => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
 
+test('上传器的文件和文件夹按钮分别打开对应的多选输入框', options, async t => {
+  const page = await startMediaTestBrowser(t, '?uploader', '/tests/uploadTask.fixture.html')
+  for (const label of ['文件', '文件夹']) {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      button(page, '选择' + label).press('Enter'),
+    ])
+    assert.equal(chooser.isMultiple(), true)
+    assert.equal(await chooser.element().getAttribute('aria-label'), label)
+    assert.equal(await chooser.element().evaluate(input => input.webkitdirectory), label === '文件夹')
+  }
+})
+
 test('上传面板保留分组、进度、筛选、键盘操作及关闭确认', options, async t => {
   const page = await start(t)
   const panel = page.getByRole('region', { name: '上传任务' })

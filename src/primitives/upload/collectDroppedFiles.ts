@@ -104,14 +104,14 @@ export const collectDroppedFiles = async (event: DragEvent): Promise<File[]> => 
     return fallbackFiles
   }
 
-  const pairs = fileItems.map(item => {
+  const usable = fileItems.flatMap(item => {
     try {
-      return { item, entry: (item as any).webkitGetAsEntry?.() ?? null }
+      const entry = item.webkitGetAsEntry()
+      return entry ? [{ item, entry }] : []
     } catch {
-      return { item, entry: null }
+      return []
     }
   })
-  const usable = pairs.filter(p => p.entry != null)
   if (usable.length === 0) {
     // 浏览器不支持 webkitGetAsEntry，退回已快照的 FileList。
     return fallbackFiles
@@ -127,7 +127,7 @@ export const collectDroppedFiles = async (event: DragEvent): Promise<File[]> => 
       if (file) return [file]
       return await traverseEntry(entry, '')
     } catch {
-      if (entry?.isDirectory) return []
+      if (entry.isDirectory) return []
       const file = item.getAsFile()
       return file ? [file] : []
     }

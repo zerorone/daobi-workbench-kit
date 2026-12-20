@@ -10,7 +10,7 @@ export function sourceDeclarationPaths() {
     .filter(entry => entry.isFile() && /\.(ts|vue)$/.test(entry.name) && !entry.name.endsWith('.d.ts'))
     .map(entry => {
       const source = relative(sourceRoot, join(entry.parentPath, entry.name)).split(sep).join('/')
-      return 'dist/' + source.replace(/\.ts$/, '') + '.d.ts'
+      return 'dist/' + source.replace(/\.(ts|vue)$/, ext => ext === '.vue' ? '.d.vue.ts' : '.d.ts')
     })
     .sort()
 }
@@ -25,6 +25,11 @@ function verifyRequiredEntries(archive, publicExports) {
     .map((path) => path.slice(2))
   const required = new Set(['package.json', 'dist/provenance.json', ...exportPaths, ...sourceDeclarationPaths()])
   const entries = tar(['-tzf', archive]).trimEnd().split('\n')
+  for (const entry of entries) {
+    if (entry.startsWith('package/dist/') && entry.endsWith('.ts') && !required.has(entry.slice('package/'.length))) {
+      throw new Error('归档包含非预期声明 ' + entry)
+    }
+  }
   for (const path of required) {
     const entry = `package/${path}`
     const count = entries.filter((candidate) => candidate === entry).length

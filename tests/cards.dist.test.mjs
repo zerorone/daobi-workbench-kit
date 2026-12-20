@@ -4,9 +4,8 @@ import { resolve } from 'node:path'
 import test from 'node:test'
 
 const root = resolve(import.meta.dirname, '..')
-const inCI = Boolean(process.env.CI) && process.env.CI !== 'false'
 
-test('构建包根导出卡片原语和动效回执，且类型声明不暴露控制器注入', { skip: !inCI }, async () => {
+test('构建包导出卡片原语和动效回执，根入口、Markdown 与 PDF 声明可严格检查', async () => {
   const kit = await import('@daobi/workbench-kit')
   assert.ok(kit.FacetFilterBar)
   assert.ok(kit.FaveToggle)
@@ -17,9 +16,10 @@ test('构建包根导出卡片原语和动效回执，且类型声明不暴露�
 
   execFileSync(process.execPath, [
     resolve(root, 'node_modules/typescript/bin/tsc'),
-    '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--target', 'ES2022',
+    '--ignoreConfig', '--noEmit', '--strict', '--target', 'ES2022',
     '--module', 'ESNext', '--moduleResolution', 'Bundler',
     resolve(root, 'tests/useFaveBurst.public.ts'),
     resolve(root, 'tests/fileViewToggle.public.ts'),
+    resolve(root, 'tests/components.public.ts'),
   ], { cwd: root, stdio: 'inherit' })
 })

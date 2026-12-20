@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { selectMaterialFiles } from './materialFiles'
 import { collectDroppedFiles } from './collectDroppedFiles'
 import MaterialUploadList from './MaterialUploadList.vue'
@@ -28,6 +28,9 @@ const fileInput = ref<HTMLInputElement>()
 const folderInput = ref<HTMLInputElement>()
 const message = ref('')
 let selectionEpoch = 0
+onMounted(() => {
+  if (folderInput.value) folderInput.value.webkitdirectory = true
+})
 watch(() => [props.scopeKey, props.disabled], () => { selectionEpoch++; message.value = '' }, { flush: 'sync' })
 onBeforeUnmount(() => { selectionEpoch++ })
 const rows = computed(() => props.rows ?? props.files.map((file, index) => ({
@@ -69,7 +72,7 @@ defineExpose<MaterialUploaderExpose>({ addFiles, chooseFiles, chooseFolder })
 <template>
   <div class="material-uploader" @dragover.prevent.stop @drop="dropped">
     <input ref="fileInput" type="file" aria-label="文件" hidden multiple :accept="accept || undefined" :disabled="disabled" @change="changed" />
-    <input ref="folderInput" type="file" aria-label="文件夹" hidden multiple webkitdirectory :disabled="disabled" @change="changed" />
+    <input ref="folderInput" type="file" aria-label="文件夹" hidden multiple :disabled="disabled" @change="changed" />
     <slot name="trigger" :choose-files="chooseFiles" :choose-folder="chooseFolder">
       <div class="material-uploader__buttons">
         <button type="button" :disabled="disabled" @click="chooseFiles">选择文件</button>

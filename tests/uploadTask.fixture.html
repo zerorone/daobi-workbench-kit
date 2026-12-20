@@ -17,6 +17,7 @@ import '../src/theme/tdesign.css'
 import { summarizeItems } from '../src/primitives/upload/uploadProgress.ts'
 import UploadTaskPanelView from '../src/primitives/upload/UploadTaskPanelView.vue'
 import UploadTaskRowView from '../src/primitives/upload/UploadTaskRowView.vue'
+import MaterialUploader from '../src/primitives/upload/MaterialUploader.vue'
 
 const labels = {
   panelLabel: '上传任务', destination: '上传至两个目录',
@@ -49,7 +50,7 @@ const state = reactive({
 const events = []
 const formatters = { getFileIcon: () => 'file-pdf', formatFileSize: bytes => bytes ? bytes + ' B' : '' }
 const rowOnly = location.search === '?row'
-const app = createApp({
+const app = location.search === '?uploader' ? createApp(MaterialUploader) : createApp({
   render: () => rowOnly ? h(UploadTaskRowView, { item: state.items[0], labels, ...formatters }) : h(UploadTaskPanelView, {
     ...state, summary: summarizeItems(state.items), batches, labels, ...formatters,
     onCancel: id => events.push(['cancel', id]), onRetry: id => events.push(['retry', id]),

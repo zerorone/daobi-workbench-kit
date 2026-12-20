@@ -1,6 +1,6 @@
 {
   "name": "@daobi/workbench-kit",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Shared UI skins and zero-business-dependency primitives for WeKnora-EDU and SalesDeck",
   "type": "module",
   "private": false,
@@ -52,12 +52,13 @@
   ],
   "scripts": {
     "build:js": "vite build",
-    "build:types": "vue-tsc -p tsconfig.build.json",
+    "build:types": "tsc --runExternalCode -p tsconfig.build.json",
     "build:theme": "node scripts/copy-theme.mjs",
     "build": "npm run build:js && npm run build:types && npm run build:theme",
-    "type-check": "vue-tsc --noEmit",
+    "type-check": "tsc --runExternalCode --noEmit",
     "pretest": "node scripts/check-test-chromium.mjs",
     "test:guards": "node --test tests/guards.test.mjs",
+    "test:quick": "node --test tests/guards.test.mjs tests/stylesTokens.test.mjs",
     "test": "node --test --test-concurrency=2 tests/*.test.mjs"
   },
   "peerDependencies": {
@@ -73,7 +74,8 @@
     "vue": "^3.5.42"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "6.0.6",
+    "@vitejs/plugin-vue": "6.1.2",
+    "@vue/content-mapper": "4.0.0-alpha.15",
     "dompurify": "3.5.1",
     "highlight.js": "11.13.0",
     "katex": "0.18.10",
@@ -83,10 +85,9 @@
     "pdfjs-dist": "6.5.438",
     "tdesign-icons-vue-next": "0.4.4",
     "tdesign-vue-next": "1.19.2",
-    "typescript": "6.0.3",
-    "vite": "7.3.7",
-    "vue": "3.5.44",
-    "vue-tsc": "3.2.8"
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vue": "3.5.44"
   },
   "peerDependenciesMeta": {
     "pdfjs-dist": {
@@ -110,5 +111,8 @@
     "mermaid": {
       "optional": true
     }
+  },
+  "dependencies": {
+    "type-fest": "4.41.0"
   }
 }

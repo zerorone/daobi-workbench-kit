@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
-import test from 'node:test'
-import ts from 'typescript'
+import test, { after } from 'node:test'
+import * as ts from 'typescript/ast'
+import { API } from 'typescript/sync'
 import { parse } from 'vue/compiler-sfc'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const SRC_ROOT = join(ROOT, 'src')
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 const PEER_DEPS = new Set(Object.keys(pkg.peerDependencies ?? {}))
+const parser = new API()
+after(() => parser.close())
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir)) {
@@ -29,16 +32,17 @@ function collectImports(source, file = 'sample.ts') {
   function visit(node) {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       if (node.moduleSpecifier) specs.push(node.moduleSpecifier.text)
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    } else if (ts.isCallExpression(node) && ts.isImportExpression(node.expression)) {
       const [target] = node.arguments
-      assert.ok(target && ts.isStringLiteralLike(target), file + ' 动态导入必须使用固定路径')
+      assert.ok(target && ts.isStringLiteralLikeNode(target), file + ' 动态导入必须使用固定路径')
       specs.push(target.text)
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       specs.push(node.argument.literal.text)
     }
-    ts.forEachChild(node, visit)
+    node.forEachChild(visit)
   }
-  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest))
+  using lease = parser.createSourceFile(file, source, { scriptKind: file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS })
+  visit(lease.sourceFile)
   return specs
 }
 
