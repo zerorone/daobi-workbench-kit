@@ -96,6 +96,9 @@ for (const declaration of [
   'shell/SettingsModalShell.vue.d.ts',
   'shell/useModalShell.d.ts',
   'shell/useMarqueeSelect.d.ts',
+  'preferences/preferenceStorage.d.ts',
+  'preferences/useTheme.d.ts',
+  'preferences/useFont.d.ts',
   'media/filePreview.d.ts',
   'motion/stableHtml.d.ts',
   'motion/useTypewriter.d.ts',
@@ -115,7 +118,10 @@ for (const declaration of [
   })
 }
 
-for (const path of ['dist/markdown.js', 'dist/markdown.d.ts', 'dist/pdf.js', 'dist/pdf.d.ts']) {
+for (const path of [
+  'dist/components/AgentAvatar.vue.d.ts',
+  'dist/markdown.js', 'dist/markdown.d.ts', 'dist/pdf.js', 'dist/pdf.d.ts',
+]) {
   test(`打包验收拒绝缺少 ${path} 的归档`, (t) => {
     assert.throws(() => verifyPackContents(tarFixture(t, { [path]: null }), identity), {
       message: `归档缺少 package/${path}`,

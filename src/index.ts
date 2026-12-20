@@ -18,6 +18,11 @@ export {
 export type WorkbenchSkin = 'edu' | 'sales'
 export type WorkbenchThemeMode = 'light' | 'dark'
 
+export * from './primitives/preferences/preferenceStorage'
+export * from './primitives/preferences/useTheme'
+export * from './primitives/preferences/useFont'
+
+export { default as AgentAvatar } from './components/AgentAvatar.vue'
 export { default as EmptyState } from './components/EmptyState.vue'
 export { default as UploadTaskPanelView, type UploadTaskPanelLabels } from './primitives/upload/UploadTaskPanelView.vue'
 export * from './primitives/upload/uploadProgress'

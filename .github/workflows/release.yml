@@ -96,7 +96,20 @@ jobs:
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
 
           test "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isImmutable --jq .isImmutable)" = true
-          gh release verify "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+          # 转为正式发布后，证明索引可能稍晚才可见。最后一次校验的失败必须传给工作流。
+          retry_release_verification() {
+            local attempt max_attempts=8
+            for ((attempt = 1; attempt < max_attempts; attempt++)); do
+              if "$@"; then
+                return 0
+              fi
+              echo "$* 第 $attempt 次校验失败，5 秒后重试。" >&2
+              sleep 5
+            done
+            "$@"
+          }
+
+          retry_release_verification gh release verify "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
           for asset in "${assets[@]}"; do
-            gh release verify-asset "$GITHUB_REF_NAME" "$asset" --repo "$GITHUB_REPOSITORY"
+            retry_release_verification gh release verify-asset "$GITHUB_REF_NAME" "$asset" --repo "$GITHUB_REPOSITORY"
           done
