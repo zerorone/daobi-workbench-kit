@@ -1,9 +1,47 @@
 /* 迁移期单向旧变量别名（消费者清零后逐项移除） */
+:root {
+  --app-radius-xs: var(--wb-radius-sm);
+  --app-radius-sm: var(--wb-radius-control-sm);
+  --app-radius-md: var(--wb-radius-md);
+  --app-radius-lg: var(--wb-radius-lg);
+  --app-radius-xl: var(--wb-radius-modal);
+  --app-radius-pill: var(--wb-radius-round);
+
+  --app-text-2xs: var(--wb-text-2xs);
+  --app-text-xs: var(--wb-text-badge);
+  --app-text-sm: var(--wb-text-xs);
+  --app-text-md: var(--wb-text-sm);
+  --app-text-base: var(--wb-text-md);
+  --app-text-lg: var(--wb-text-body-lg);
+  --app-text-xl: var(--wb-text-lg);
+  --app-text-2xl: var(--wb-text-2xl);
+  --app-text-3xl: var(--wb-text-xl);
+  --app-text-4xl: var(--wb-text-4xl);
+  --app-text-5xl: var(--wb-text-5xl);
+  --app-text-6xl: var(--wb-text-6xl);
+  --app-text-7xl: var(--wb-text-7xl);
+
+  --app-space-1: var(--wb-space-1);
+  --app-space-2: var(--wb-space-2);
+  --app-space-3: var(--wb-space-3);
+  --app-space-4: var(--wb-space-4);
+  --app-space-5: var(--wb-space-5);
+  --app-space-6: var(--wb-space-6);
+  --app-space-8: var(--wb-space-8);
+  --app-space-10: var(--wb-space-10);
+
+  --app-motion-instant: var(--wb-motion-instant);
+  --app-motion-fast: var(--wb-motion-fast);
+  --app-motion-base: var(--wb-motion-base);
+  --app-motion-slow: var(--wb-motion-slow);
+
+  --app-font-family: var(--wb-font-family);
+  --app-font-family-mono: var(--wb-font-family-mono);
+}
+
 :root[data-wb-skin][theme-mode="light"],
 :root[data-wb-skin][theme-mode="dark"] {
   --td-bg-color-settings-modal: var(--wb-surface-modal-sidebar);
-  --app-font-family: var(--wb-font-family);
-  --app-font-family-mono: var(--wb-font-family-mono);
 
   --kh-ui-paper: var(--wb-surface-page);
   --kh-ui-surface: var(--wb-surface-panel);

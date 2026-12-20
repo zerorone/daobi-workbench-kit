@@ -1,0 +1,48 @@
+// 渐变宽度为文字的两倍，移动一个完整周期后可无缝循环。
+@keyframes chatStreamShimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: -100% 50%;
+  }
+}
+
+.chat-stream-shimmer-text() {
+  // 以占位文字色衬托主文字色的高亮带。
+  background-image: linear-gradient(100deg,
+      var(--wb-text-muted) 0%,
+      var(--wb-text-muted) 36%,
+      var(--wb-text-primary) 50%,
+      var(--wb-text-muted) 64%,
+      var(--wb-text-muted) 100%);
+  background-size: 200% 100%;
+  // 保留背景平铺，两端颜色相同，避免渐变移出时文字变透明。
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: chatStreamShimmer 1.5s linear infinite;
+  // 将扫光单独合成，减少时间线流式重排时的卡顿。
+  will-change: background-position;
+}
+
+// 时间线和检索流程共用运行中的标题动效。
+.action-card.action-pending .action-name,
+.action-name.is-running,
+.sandbox-command-code.is-running {
+  .chat-stream-shimmer-text();
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .action-card.action-pending .action-name,
+  .action-name.is-running,
+  .sandbox-command-code.is-running {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: var(--wb-text-secondary);
+    color: var(--wb-text-secondary);
+  }
+}

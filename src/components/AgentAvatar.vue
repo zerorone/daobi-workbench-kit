@@ -89,7 +89,7 @@ const letterStyle = computed(() => ({
 .agent-avatar-letter {
   position: relative;
   z-index: 1;
-  color: var(--wb-color-on-primary);
+  color: var(--wb-color-on-gradient);
   font-size: var(--wb-text-md);
   font-weight: var(--wb-weight-title);
   font-family: var(--wb-font-family);

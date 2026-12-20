@@ -1,10 +1,15 @@
 /* @daobi/workbench-kit 公共基础令牌 */
 :root {
   --wb-upload-warning: #ed7b2f;
+  --wb-color-on-gradient: #ffffff;
+  --wb-space-1: 4px;
   --wb-space-2: 8px;
   --wb-space-3: 12px;
   --wb-space-4: 16px;
   --wb-space-5: 20px;
+  --wb-space-6: 24px;
+  --wb-space-8: 32px;
+  --wb-space-10: 40px;
   --wb-space-empty-y: 56px;
   --wb-space-empty-x: 20px;
   --wb-space-empty-compact-y: 32px;
@@ -18,17 +23,25 @@
   --wb-radius-xl: 18px;
   --wb-radius-round: 999px;
 
+  --wb-text-2xs: 10px;
   --wb-text-badge: 11px;
   --wb-text-xs: 12px;
   --wb-text-sm: 13px;
   --wb-text-md: 14px;
+  --wb-text-body-lg: 15px;
   --wb-text-lg: 16px;
+  --wb-text-2xl: 18px;
   --wb-text-xl: 20px;
+  --wb-text-4xl: 24px;
+  --wb-text-5xl: 26px;
+  --wb-text-6xl: 28px;
+  --wb-text-7xl: 32px;
 
   --wb-weight-body: 400;
   --wb-weight-card: 500;
   --wb-weight-title: 600;
 
+  --wb-motion-instant: 120ms;
   --wb-motion-fast: 150ms;
   --wb-motion-base: 200ms;
   --wb-motion-slow: 300ms;
@@ -46,4 +59,9 @@
     --wb-user-font-family-mono,
     ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace
   );
+}
+
+@keyframes wk-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }

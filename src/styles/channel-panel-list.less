@@ -1,0 +1,225 @@
+.channels-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+
+  .channels-title {
+    font-size: var(--wb-text-md);
+    font-weight: 500;
+    color: var(--wb-text-primary);
+  }
+
+  .channels-count {
+    padding: 2px 8px;
+    background: var(--wb-surface-secondary);
+    border-radius: var(--wb-radius-lg);
+    font-size: var(--wb-text-xs);
+    color: var(--wb-text-disabled);
+  }
+}
+
+.channels-loading-wrap {
+  min-height: 80px;
+}
+
+.channels-empty {
+  padding: 32px 0;
+}
+
+.channel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.channel-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+  // 新增卡片与两行标题和名称的卡片对齐。
+  min-height: calc(20px + 14px * 1.4 + 4px + 12px * 1.4);
+  padding: 10px 12px;
+  border: 1px solid var(--wb-border-default);
+  border-radius: var(--wb-radius-lg);
+  background: var(--wb-surface-panel);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+
+  &--clickable {
+    cursor: pointer;
+    width: 100%;
+
+    .channel-card__actions:not(.channel-card__actions--spacer) {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--wb-motion-fast) ease;
+    }
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--wb-color-primary-3);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+      outline: none;
+    }
+
+    &:hover .channel-card__actions:not(.channel-card__actions--spacer),
+    &:focus-within .channel-card__actions:not(.channel-card__actions--spacer) {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--wb-color-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  @media (hover: none) {
+    &--clickable .channel-card__actions:not(.channel-card__actions--spacer) {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  &--add {
+    align-items: center;
+    justify-content: flex-start;
+    border-style: dashed;
+    background: transparent;
+    color: var(--wb-text-muted);
+    cursor: pointer;
+    width: 100%;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--wb-color-primary);
+      border-color: var(--wb-color-primary);
+      background: color-mix(in srgb, var(--wb-color-primary) 6%, transparent);
+      box-shadow: none;
+    }
+
+    .channel-card__badge {
+      background: color-mix(in srgb, var(--wb-color-primary) 10%, transparent);
+      color: var(--wb-color-primary);
+      font-size: var(--wb-text-xl);
+    }
+
+    .channel-card__title {
+      font-size: var(--wb-text-sm);
+      font-weight: 500;
+      color: inherit;
+    }
+  }
+
+  &__badge {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--wb-radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--wb-surface-secondary);
+    color: var(--wb-text-secondary);
+    overflow: hidden;
+  }
+
+  &__logo {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+  }
+
+  &__body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--wb-text-md);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--wb-text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__agent-name {
+    display: block;
+    margin-top: 4px;
+    font-size: var(--wb-text-xs);
+    line-height: 1.4;
+    color: var(--wb-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__actions {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+
+    &--spacer {
+      width: 52px;
+      height: 24px;
+    }
+  }
+
+  &__action-btn {
+    flex-shrink: 0;
+    padding: 2px;
+  }
+
+  &__more {
+    color: var(--wb-text-muted);
+
+    &:hover,
+    &:focus-visible {
+      background: var(--wb-surface-secondary);
+      color: var(--wb-text-primary);
+    }
+  }
+
+  &__delete {
+    color: var(--wb-color-danger);
+
+    &:hover,
+    &:focus-visible {
+      background: color-mix(in srgb, var(--wb-color-danger) 12%, transparent);
+      color: var(--wb-color-danger);
+    }
+  }
+}
+
+.agent-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  :deep(.t-select) {
+    flex: 1;
+    min-width: 0;
+  }
+}

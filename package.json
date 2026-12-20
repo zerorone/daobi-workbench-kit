@@ -1,11 +1,12 @@
 {
   "name": "@daobi/workbench-kit",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Shared UI skins and zero-business-dependency primitives for WeKnora-EDU and SalesDeck",
   "type": "module",
   "private": false,
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "**/*.less"
   ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -20,6 +21,22 @@
     "./theme/skins/sales.css": "./dist/theme/skins/sales.css",
     "./theme/tdesign.css": "./dist/theme/tdesign.css",
     "./theme/legacy.css": "./dist/theme/legacy.css",
+    "./styles/dropdown-menu.less": "./dist/styles/dropdown-menu.less",
+    "./styles/markdown.less": "./dist/styles/markdown.less",
+    "./styles/chat-markdown.less": "./dist/styles/chat-markdown.less",
+    "./styles/chat-hljs.less": "./dist/styles/chat-hljs.less",
+    "./styles/chat-hljs-dark.less": "./dist/styles/chat-hljs-dark.less",
+    "./styles/artifact-file-icon.less": "./dist/styles/artifact-file-icon.less",
+    "./styles/chat-message-shared.less": "./dist/styles/chat-message-shared.less",
+    "./styles/chat-resource-chips.less": "./dist/styles/chat-resource-chips.less",
+    "./styles/chat-citations.less": "./dist/styles/chat-citations.less",
+    "./styles/chat-timeline-loading.less": "./dist/styles/chat-timeline-loading.less",
+    "./styles/suggested-questions.less": "./dist/styles/suggested-questions.less",
+    "./styles/resource-card.less": "./dist/styles/resource-card.less",
+    "./styles/provider-card.less": "./dist/styles/provider-card.less",
+    "./styles/settings-section.less": "./dist/styles/settings-section.less",
+    "./styles/channel-panel-list.less": "./dist/styles/channel-panel-list.less",
+    "./styles/tool-results.less": "./dist/styles/tool-results.less",
     "./style.css": "./dist/style.css",
     "./pdf": {
       "types": "./dist/pdf.d.ts",

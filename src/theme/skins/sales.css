@@ -37,13 +37,20 @@
   --wb-color-primary-focus: var(--wb-color-primary-2);
   --wb-color-on-primary: #ffffff;
   --wb-color-accent-info: #3b82c4;
+  --wb-color-warning: #ed7b2f;
+  --wb-color-danger-1: #fdecee;
+  --wb-color-danger-2: #f9d7d9;
   --wb-color-danger: #e34d59;
   --wb-color-success: #00a870;
+  --wb-color-faq: #0052d9;
 
   --wb-surface-page: #f7f9fb;
   --wb-surface-panel: #ffffff;
   --wb-surface-sidebar: #ffffff;
   --wb-surface-secondary: #f3f3f3;
+  --wb-surface-active: #e7e7e7;
+  --wb-surface-secondary-hover: #eee;
+  --wb-surface-component: #e7e7e7;
   --wb-surface-tint-sky: #eef5fc;
   --wb-surface-tint-apricot: #fdf5ec;
   --wb-surface-tint-slate: #f1f5f9;
@@ -53,6 +60,8 @@
   --wb-text-secondary: #5b6777;
   --wb-text-muted: #8a96a6;
   --wb-border-default: #e6ecf2;
+  --wb-border-strong: #dcdcdc;
+  --wb-text-disabled: rgba(0, 0, 0, 0.26);
   --wb-shadow-card: 0 2px 8px rgba(15, 23, 42, 0.04);
   --wb-skin-font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", system-ui, sans-serif;
 }
@@ -76,13 +85,20 @@
   --wb-color-primary-focus: var(--wb-color-primary-2);
   --wb-color-on-primary: #0f172a;
   --wb-color-accent-info: #8fbde9;
+  --wb-color-warning: #cf6e2d;
+  --wb-color-danger-1: #472324;
+  --wb-color-danger-2: #5e2a2d;
   --wb-color-danger: #c64751;
   --wb-color-success: #059465;
+  --wb-color-faq: #0052d9;
 
   --wb-surface-page: #181818;
   --wb-surface-panel: #242424;
   --wb-surface-sidebar: #242424;
   --wb-surface-secondary: #2c2c2c;
+  --wb-surface-active: #4b4b4b;
+  --wb-surface-secondary-hover: #383838;
+  --wb-surface-component: #383838;
   --wb-surface-tint-sky: #253447;
   --wb-surface-tint-apricot: #3b3028;
   --wb-surface-tint-slate: #30343b;
@@ -92,6 +108,8 @@
   --wb-text-secondary: rgba(255, 255, 255, 0.74);
   --wb-text-muted: rgba(255, 255, 255, 0.55);
   --wb-border-default: #383838;
+  --wb-border-strong: #5e5e5e;
+  --wb-text-disabled: rgba(255, 255, 255, 0.22);
   --wb-shadow-card: none;
   --wb-skin-font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", system-ui, sans-serif;
 }

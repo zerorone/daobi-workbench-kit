@@ -60,7 +60,7 @@ test('头像按完整名称稳定选择渐变和文字阴影，尺寸不改变�
   assert.match(await avatar('AA'), /linear-gradient\(135deg, #667eea 0%, #764ba2 100%\)/)
 })
 
-test('构建样式保留三档头像的尺寸、圆角、字号、字体、反色文字和阴影', () => {
+test('构建样式保留三档头像的尺寸、圆角、字号、字体、恒亮文字和阴影', () => {
   const css = readFileSync(new URL('../dist/style.css', import.meta.url), 'utf8')
     .replace(/\[data-v-[\w-]+\]/g, '')
   const rules = new Map([...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) =>
@@ -81,5 +81,5 @@ test('构建样式保留三档头像的尺寸、圆角、字号、字体、反�
   const letter = rules.get('.agent-avatar-letter')
   assert.equal(letter['font-weight'], 'var(--wb-weight-title)')
   assert.equal(letter['font-family'], 'var(--wb-font-family)')
-  assert.equal(letter.color, 'var(--wb-color-on-primary)')
+  assert.equal(letter.color, 'var(--wb-color-on-gradient)')
 })

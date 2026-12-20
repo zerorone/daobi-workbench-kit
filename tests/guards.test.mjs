@@ -133,6 +133,8 @@ test('模板守卫：Vue SFC 禁止隐式使用全局 TDesign 图标和加载组
   }
 })
 
+const heavyFontWeight = /font-weight\s*:\s*(?:[7-9]\d{2}|1000|bold(?:er)?)\b/i
+
 test('样式守卫：全包禁止 700+ 重黑字重与界面 emoji/勾叉符号', () => {
   const styleFiles = walk(SRC_ROOT).filter((f) => /\.(css|less|vue)$/.test(f))
   for (const file of styleFiles) {
@@ -140,7 +142,7 @@ test('样式守卫：全包禁止 700+ 重黑字重与界面 emoji/勾叉符号'
     const text = readFileSync(file, 'utf8')
     assert.doesNotMatch(
       text,
-      /font-weight\s*:\s*(?:[7-9]\d{2}|1000|bold(?:er)?)\b/i,
+      heavyFontWeight,
       `${rel} 禁止使用 700+ 重黑字重`,
     )
     assert.doesNotMatch(
@@ -163,7 +165,7 @@ function assertDecoupledStyles(rel, text) {
     /var\(\s*--(?:sd|kh|app)-/,
     `${rel} 禁止右值引用应用旧变量 (--sd-*/--kh-*/--app-*)`,
   )
-  if (rel.startsWith('src/components/') || rel.startsWith('src/primitives/')) {
+  if (rel.startsWith('src/components/') || rel.startsWith('src/primitives/') || rel.startsWith('src/styles/')) {
     assert.doesNotMatch(
       text,
       /var\(\s*--td-/,
@@ -175,12 +177,33 @@ function assertDecoupledStyles(rel, text) {
       `${rel} 禁止组件/原语声明应用旧变量`,
     )
   }
+  if (rel.startsWith('src/styles/')) {
+    assert.doesNotMatch(text, heavyFontWeight, rel + ' 禁止使用 700+ 重黑字重')
+    assert.doesNotMatch(text, /@\//, rel + ' 禁止使用应用别名')
+    assert.doesNotMatch(text, /var\(\s*--(?!wb-|logo-url\s*\))/, rel + ' 禁止引用非共享变量')
+  }
 }
 
-test('样式解耦守卫：全包禁止右值引用旧前缀变量，组件与原语禁止引用 --td-* 或声明旧前缀变量', () => {
+test('样式解耦守卫：全包禁止右值引用旧前缀变量，组件、原语与迁入样式禁止引用 --td-* 或声明旧前缀变量', () => {
   for (const file of walk(SRC_ROOT)) {
     assertDecoupledStyles(relative(ROOT, file).split(sep).join('/'), readFileSync(file, 'utf8'))
   }
+})
+
+test('共享 Less 拒绝旧变量、TDesign 变量、应用别名和重黑字重', () => {
+  const check = text => assertDecoupledStyles('src/styles/example.less', text)
+  for (const prefix of ['sd', 'kh', 'app']) {
+    assert.throws(() => check('color: var( --' + prefix + '-accent)'), /右值引用应用旧变量/)
+  }
+  assert.throws(() => check('color: var(--td-error-color, red)'), /直接引用 --td-/)
+  assert.throws(() => check('background: var(--side-bar-bg-color)'), /非共享变量/)
+  assert.throws(() => check('color: var(--weknora-faq-color, blue)'), /非共享变量/)
+  assert.throws(() => check("@import (reference) '@/styles/demo.less'"), /应用别名/)
+  assert.throws(() => check("mask-image: url('@/img/book.svg')"), /应用别名/)
+  for (const weight of ['700', '850', '999', '1000', 'bold', 'bolder']) {
+    assert.throws(() => check('font-weight: ' + weight), /700\+ 重黑字重/)
+  }
+  check('mask-image: var(--logo-url); font-weight: var(--wb-weight-title)')
 })
 
 test('动效脚本不能通过内联样式绕过共享令牌', () => {
@@ -233,8 +256,102 @@ function skinTokens(skin, mode) {
 function computedToken(tokens, name) {
   const value = tokens.get(name)
   assert.notEqual(value, undefined, `未定义主题变量 ${name}`)
-  return value.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, dependency) => computedToken(tokens, dependency))
+  // 字体栈允许用户覆盖，未指定时从内向外展开嵌套的默认值。
+  let result = value
+  while (result.includes('var(')) {
+    const expanded = result.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]+))?\)/g, (_, dependency, fallback) => {
+      if (!tokens.has(dependency) && fallback !== undefined) return fallback.trim()
+      return computedToken(tokens, dependency)
+    })
+    assert.notEqual(expanded, result, '无法解析 ' + name + ' 的取值 ' + result)
+    result = expanded
+  }
+  return result
 }
+
+test('共享 Less 的每个令牌在两种皮肤的明暗模式下都能完整解析', t => {
+  const files = walk(join(SRC_ROOT, 'styles')).filter(file => file.endsWith('.less'))
+  assert.equal(files.length, 16)
+  const refs = new Set()
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8')
+    for (const [, key] of source.matchAll(/var\(\s*(--wb-[\w-]+)/g)) refs.add(key)
+  }
+  assert.ok(refs.size > 0)
+  for (const skin of ['edu', 'sales']) {
+    for (const mode of ['light', 'dark']) {
+      const tokens = skinTokens(skin, mode)
+      for (const key of refs) {
+        const value = computedToken(tokens, key)
+        assert.ok(value.trim(), [skin, mode, key].join('/'))
+        assert.doesNotMatch(value, /var\(/, [skin, mode, key].join('/'))
+      }
+      t.diagnostic([skin, mode].join('/') + ' 完整解析 ' + refs.size + ' 个共享令牌')
+    }
+  }
+})
+
+test('引用图标使用两份独立的内联单色蒙版，标准属性与兼容属性一致', () => {
+  const source = readFileSync(join(SRC_ROOT, 'styles/chat-citations.less'), 'utf8')
+  const masks = [...source.matchAll(/mask-image:\s*url\(['"]data:image\/svg\+xml,([^'"]+)['"]\)/g)]
+    .map(([, svg]) => decodeURIComponent(svg))
+  assert.equal(masks.length, 4)
+  assert.equal(masks[0], masks[1])
+  assert.equal(masks[2], masks[3])
+  assert.notEqual(masks[0], masks[2])
+  for (const svg of masks) {
+    assert.match(svg, /<svg\b.*<path\b.*<\/svg>/s)
+    assert.match(svg, /stroke="#000"/)
+    assert.doesNotMatch(svg, /#07c05f|currentColor/i)
+  }
+})
+
+test('未选皮肤和模式时，根节点仍保留原有字号、圆角、间距、动效与字体', () => {
+  const legacy = themeCss('legacy.css')
+  const root = legacy.match(/:root\s*\{([^}]+)\}/)?.[1] ?? ''
+  const tokens = new Map()
+  for (const [, key, value] of (themeCss('base.css') + root).matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+    tokens.set(key, value.trim())
+  }
+  for (const [group, names, values, unit] of [
+    ['radius', 'xs sm md lg xl pill', [4, 6, 8, 10, 12, 999], 'px'],
+    ['text', '2xs xs sm md base lg xl 2xl 3xl 4xl 5xl 6xl 7xl', [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 26, 28, 32], 'px'],
+    ['space', '1 2 3 4 5 6 8 10', [4, 8, 12, 16, 20, 24, 32, 40], 'px'],
+    ['motion', 'instant fast base slow', [120, 150, 200, 300], 'ms'],
+  ]) {
+    names.split(' ').forEach((name, i) => {
+      const key = '--app-' + group + '-' + name
+      assert.equal(computedToken(tokens, key), values[i] + unit, key)
+    })
+  }
+  for (const font of ['font-family', 'font-family-mono']) {
+    assert.equal(tokens.get('--app-' + font), 'var(--wb-' + font + ')')
+  }
+  assert.equal(legacy.match(/--app-font-family(?:-mono)?\s*:/g).length, 2)
+  assert.match(themeCss('base.css'), /@keyframes wk-spin\s*\{\s*from\s*\{\s*transform: rotate\(0deg\);\s*\}\s*to\s*\{\s*transform: rotate\(360deg\);\s*\}\s*\}/)
+})
+
+test('两种皮肤的明暗模式保留恒亮头像字色和共享控件语义色', () => {
+  for (const skin of ['edu', 'sales']) {
+    for (const mode of ['light', 'dark']) {
+      const tokens = skinTokens(skin, mode)
+      for (const [token, light, dark] of [
+        ['color-on-gradient', '#ffffff', '#ffffff'],
+        ['surface-active', '#e7e7e7', '#4b4b4b'],
+        ['surface-secondary-hover', '#eee', '#383838'],
+        ['surface-component', '#e7e7e7', '#383838'],
+        ['border-strong', '#dcdcdc', '#5e5e5e'],
+        ['text-disabled', 'rgba(0, 0, 0, 0.26)', 'rgba(255, 255, 255, 0.22)'],
+        ['color-warning', '#ed7b2f', '#cf6e2d'],
+        ['color-danger-1', '#fdecee', '#472324'],
+        ['color-danger-2', '#f9d7d9', '#5e2a2d'],
+        ['color-faq', '#0052d9', '#0052d9'],
+      ]) {
+        assert.equal(computedToken(tokens, '--wb-' + token), mode === 'light' ? light : dark, [skin, mode, token].join('/'))
+      }
+    }
+  }
+})
 
 test('迁移的工作台与登录旧令牌只直接读取共享令牌', () => {
   const legacy = themeCss('legacy.css')

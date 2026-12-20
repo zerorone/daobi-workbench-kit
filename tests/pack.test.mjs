@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { sourceDeclarationPaths, verifyPackContents } from '../scripts/verify-pack-contents.mjs'
 
-const { exports: publicExports } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const { exports: publicExports, sideEffects } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const exportedFiles = Object.values(publicExports)
+  .flatMap(target => typeof target === 'string' ? [target] : Object.values(target))
 const pkg = {
   name: '@daobi/workbench-kit',
   version: '0.2.1',
@@ -22,16 +24,8 @@ function tarFixture(t, files = {}, duplicate) {
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const entries = {
     'package.json': JSON.stringify(pkg),
-    'dist/index.js': 'export {}',
-    'dist/pdf.js': 'export {}',
-    'dist/markdown.js': 'export {}',
+    ...Object.fromEntries(exportedFiles.map(path => [path.slice(2), /\.(css|less)$/.test(path) ? ':root {}' : 'export {}'])),
     ...Object.fromEntries(sourceDeclarationPaths().map(path => [path, 'export {}'])),
-    'dist/theme/base.css': ':root {}',
-    'dist/theme/skins/edu.css': ':root {}',
-    'dist/theme/skins/sales.css': ':root {}',
-    'dist/theme/tdesign.css': ':root {}',
-    'dist/theme/legacy.css': ':root {}',
-    'dist/style.css': ':root {}',
     'dist/provenance.json': JSON.stringify({ sourceCommit: identity.sourceCommit }),
     ...files,
   }
@@ -52,6 +46,22 @@ function tarFixture(t, files = {}, duplicate) {
 
 test('打包验收接受具有完整导出和正确源码提交的测试归档', (t) => {
   assert.doesNotThrow(() => verifyPackContents(tarFixture(t), identity))
+})
+
+const sharedStyles = [
+  'dropdown-menu', 'markdown', 'chat-markdown', 'chat-hljs', 'chat-hljs-dark', 'artifact-file-icon',
+  'chat-message-shared', 'chat-resource-chips', 'chat-citations', 'chat-timeline-loading', 'suggested-questions',
+  'resource-card', 'provider-card', 'settings-section', 'channel-panel-list', 'tool-results',
+]
+
+test('共享 Less 子路径逐个导出原样复制的样式表', () => {
+  assert.deepEqual(sideEffects, ['**/*.css', '**/*.less'])
+  for (const name of sharedStyles) {
+    const path = 'styles/' + name + '.less'
+    assert.equal(publicExports['./' + path], './dist/' + path)
+    const exported = new URL(import.meta.resolve(pkg.name + '/' + path))
+    assert.equal(readFileSync(exported, 'utf8'), readFileSync(new URL('../src/' + path, import.meta.url), 'utf8'), name)
+  }
 })
 
 test('打包验收拒绝缺少包内来源、EmptyState 声明或兼容样式的测试归档', (t) => {
@@ -134,6 +144,7 @@ for (const declaration of [
 }
 
 for (const path of [
+  ...sharedStyles.map(name => 'dist/styles/' + name + '.less'),
   'dist/components/AgentAvatar.vue.d.ts',
   'dist/markdown.js', 'dist/markdown.d.ts', 'dist/pdf.js', 'dist/pdf.d.ts',
 ]) {

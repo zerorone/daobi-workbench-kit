@@ -1,0 +1,187 @@
+.chat-citation-pills() {
+  :deep(.citation) {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    vertical-align: baseline;
+    box-sizing: border-box;
+    border-radius: var(--wb-radius-round);
+    padding: 0 5px;
+    font-size: 0.72em;
+    line-height: 1.45;
+    margin: 0 0.06em;
+    background-clip: padding-box;
+    transform: translateY(-0.04em);
+  }
+
+  :deep(.citation-icon) {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    background-color: currentColor;
+    opacity: 0.68;
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+  }
+
+  :deep(.citation-icon--book) {
+    mask-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20viewBox%3D%220%200%2016%2016%22%20width%3D%22128%22%20height%3D%22128%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M2%203C2%202.17157%202.67157%201.5%203.5%201.5H12C12.2761%201.5%2012.5%201.72386%2012.5%202V11C12.5%2011.2761%2012.2761%2011.5%2012%2011.5H4C3.44772%2011.5%203%2011.9477%203%2012.5C3%2013.0523%203.44772%2013.5%204%2013.5H13V2.5H14V14C14%2014.2761%2013.7761%2014.5%2013.5%2014.5H4C2.89543%2014.5%202%2013.6046%202%2012.5V3ZM3%2010.7676C3.29417%2010.5974%203.63571%2010.5%204%2010.5H11.5V2.5H3.5C3.22386%202.5%203%202.72386%203%203V10.7676ZM12.5%2013H3.5V12H12.5V13Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%220.3%22%2F%3E%3C%2Fsvg%3E');
+    -webkit-mask-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20viewBox%3D%220%200%2016%2016%22%20width%3D%22128%22%20height%3D%22128%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20clip-rule%3D%22evenodd%22%20d%3D%22M2%203C2%202.17157%202.67157%201.5%203.5%201.5H12C12.2761%201.5%2012.5%201.72386%2012.5%202V11C12.5%2011.2761%2012.2761%2011.5%2012%2011.5H4C3.44772%2011.5%203%2011.9477%203%2012.5C3%2013.0523%203.44772%2013.5%204%2013.5H13V2.5H14V14C14%2014.2761%2013.7761%2014.5%2013.5%2014.5H4C2.89543%2014.5%202%2013.6046%202%2012.5V3ZM3%2010.7676C3.29417%2010.5974%203.63571%2010.5%204%2010.5H11.5V2.5H3.5C3.22386%202.5%203%202.72386%203%203V10.7676ZM12.5%2013H3.5V12H12.5V13Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%220.3%22%2F%3E%3C%2Fsvg%3E');
+  }
+
+  :deep(.citation-icon--web) {
+    mask-image: url('data:image/svg+xml,%3Csvg%20width%3D%2218%22%20height%3D%2218%22%20viewBox%3D%220%200%2018%2018%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Ccircle%20cx%3D%229%22%20cy%3D%229%22%20r%3D%227%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M%209%202%20A%203.5%207%200%200%200%209%2016%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M%209%202%20A%203.5%207%200%200%201%209%2016%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20fill%3D%22none%22%2F%3E%3Cline%20x1%3D%222.94%22%20y1%3D%225.5%22%20x2%3D%2215.06%22%20y2%3D%225.5%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%222.94%22%20y1%3D%2212.5%22%20x2%3D%2215.06%22%20y2%3D%2212.5%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E');
+    -webkit-mask-image: url('data:image/svg+xml,%3Csvg%20width%3D%2218%22%20height%3D%2218%22%20viewBox%3D%220%200%2018%2018%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Ccircle%20cx%3D%229%22%20cy%3D%229%22%20r%3D%227%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M%209%202%20A%203.5%207%200%200%200%209%2016%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M%209%202%20A%203.5%207%200%200%201%209%2016%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20fill%3D%22none%22%2F%3E%3Cline%20x1%3D%222.94%22%20y1%3D%225.5%22%20x2%3D%2215.06%22%20y2%3D%225.5%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%2F%3E%3Cline%20x1%3D%222.94%22%20y1%3D%2212.5%22%20x2%3D%2215.06%22%20y2%3D%2212.5%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E');
+  }
+
+  :deep(.citation-text),
+  :deep(.citation-domain) {
+    line-height: 1.45;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :deep(.citation-kb) {
+    background: color-mix(in srgb, var(--wb-text-primary) 4%, transparent);
+    color: color-mix(in srgb, var(--wb-text-primary) 86%, var(--wb-text-primary));
+    border: 0;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-text-primary) 10%, transparent);
+    cursor: pointer;
+    white-space: nowrap;
+    position: relative;
+    transition: background var(--wb-motion-fast) ease, box-shadow var(--wb-motion-fast) ease, color var(--wb-motion-fast) ease;
+  }
+
+  :deep(.citation-kb:hover) {
+    background: color-mix(in srgb, var(--wb-text-primary) 7%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-text-primary) 18%, transparent);
+    color: var(--wb-text-primary);
+  }
+
+  :deep(.citation-web) {
+    background: color-mix(in srgb, var(--wb-color-primary) 6%, transparent);
+    color: color-mix(in srgb, var(--wb-color-primary) 72%, var(--wb-text-secondary));
+    border: 0;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-color-primary) 17%, transparent);
+    cursor: pointer;
+    white-space: nowrap;
+    position: relative;
+    text-decoration: none;
+    transition: background var(--wb-motion-fast) ease, box-shadow var(--wb-motion-fast) ease, color var(--wb-motion-fast) ease;
+  }
+
+  :deep(.citation-web:hover) {
+    background: color-mix(in srgb, var(--wb-color-primary) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-color-primary) 28%, transparent);
+    color: color-mix(in srgb, var(--wb-color-primary) 82%, var(--wb-text-primary));
+  }
+
+  :deep(.citation-web:focus-visible),
+  :deep(.citation-kb:focus-visible) {
+    outline: 2px solid var(--wb-border-strong);
+    outline-offset: 2px;
+  }
+
+  :deep(.citation-tip) {
+    display: none;
+  }
+
+  :deep(a.wiki-content-link) {
+    color: var(--wb-color-primary);
+    border-bottom: 1px dashed var(--wb-color-primary);
+    text-decoration: none;
+    font-weight: 500;
+    transition: border-bottom-style var(--wb-motion-fast) ease;
+
+    &:hover {
+      border-bottom-style: solid;
+      text-decoration: none !important;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--wb-color-primary);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+  }
+}
+
+.chat-citation-float {
+  position: absolute;
+  z-index: 10000;
+  max-width: 320px;
+  padding: 10px 12px;
+  border-radius: var(--wb-radius-md);
+  background: var(--wb-surface-panel);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  font-size: var(--wb-text-xs);
+  line-height: 1.5;
+  color: var(--wb-text-primary);
+
+  &__title {
+    font-weight: 600;
+    color: var(--wb-color-primary);
+    margin-bottom: 4px;
+  }
+
+  &__link {
+    color: var(--wb-color-primary);
+    word-break: break-all;
+  }
+
+  &__body {
+    max-height: 200px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+  }
+
+  &__muted,
+  &__error {
+    color: var(--wb-text-secondary);
+  }
+
+  &__error {
+    color: var(--wb-color-danger);
+  }
+
+  &--kb {
+    box-sizing: border-box;
+    width: 264px;
+    max-width: calc(100vw - 32px);
+    padding: 12px 14px;
+    border: 0.5px solid var(--wb-border-default);
+    border-radius: var(--wb-radius-lg);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.08);
+    font-family: var(--wb-font-family);
+    font-size: var(--wb-text-sm);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    transition: background-color var(--wb-motion-fast) ease;
+
+    &:hover {
+      background: var(--wb-surface-panel-hover);
+    }
+
+    .chat-citation-float__title {
+      margin-bottom: 6px;
+      font-weight: 500;
+      color: var(--wb-text-primary);
+    }
+
+    .chat-citation-float__body {
+      color: var(--wb-text-secondary);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-citation-float--kb {
+    transition: none;
+  }
+}
