@@ -1,12 +1,22 @@
 export const WORKBENCH_KIT_NAME = '@daobi/workbench-kit'
+export { decodePreviewText, prettyPrintJson } from './primitives/media/textPreview'
 
 export type WorkbenchSkin = 'edu' | 'sales'
 export type WorkbenchThemeMode = 'light' | 'dark'
 
 export { default as EmptyState } from './components/EmptyState.vue'
+export { default as UploadTaskPanelView, type UploadTaskPanelLabels } from './primitives/upload/UploadTaskPanelView.vue'
+export * from './primitives/upload/uploadProgress'
+export { createUploadTransfers } from './primitives/upload/uploadTransfers'
+
+export {
+  createAuthRefreshQueue, isStreamAuthError, StreamAuthError,
+  type AuthRefreshQueueOptions, type RefreshAccessTokenOptions, type TokenRefreshResult,
+} from './primitives/auth/createAuthRefreshQueue'
 
 export { default as FacetFilterBar } from './primitives/cards/FacetFilterBar.vue'
 export { default as FaveToggle } from './primitives/cards/FaveToggle.vue'
+export { default as FileCollectionShell } from './primitives/cards/FileCollectionShell.vue'
 export { default as FileViewToggle, type FileViewMode } from './primitives/cards/FileViewToggle.vue'
 export { default as MasonryCardWall } from './primitives/cards/MasonryCardWall.vue'
 export { useFaveBurst, type FaveBurstRun } from './primitives/motion/useFaveBurst'
@@ -75,6 +85,7 @@ export {
 } from './primitives/media/useImageCopyAction'
 
 export { default as PanelResizeHandle } from './primitives/shell/PanelResizeHandle.vue'
+export { useArtifactDrawerController, type ArtifactDrawerOptions } from './primitives/shell/useArtifactDrawerController'
 export {
   default as SettingsModalShell,
   type SettingsModalNavItem,

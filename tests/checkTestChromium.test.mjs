@@ -48,7 +48,8 @@ test('CLI 入口与 package.json / 浏览器测试助手接入 macOS Chrome 守�
   const mediaHelper = readFileSync(new URL('./startMediaTestBrowser.mjs', import.meta.url), 'utf8')
   const docCardTest = readFileSync(new URL('./documentCardImage.browser.test.mjs', import.meta.url), 'utf8')
   assert.match(mediaHelper, /assertSafeTestChromium\(/)
-  assert.match(docCardTest, /assertSafeTestChromium\(/)
+  assert.match(docCardTest, /startMediaTestBrowser\(/)
+  assert.doesNotMatch(docCardTest, /chromium\.launch\(/)
 
   const ok = spawnSync(process.execPath, [scriptPath], {
     env: { ...process.env, WEKNORA_TEST_CHROMIUM: '' },
