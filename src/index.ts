@@ -1,5 +1,19 @@
 export const WORKBENCH_KIT_NAME = '@daobi/workbench-kit'
 export { decodePreviewText, prettyPrintJson } from './primitives/media/textPreview'
+export {
+  FILE_PREVIEW_SNIFF_BYTES,
+  getHighlightLang,
+  getPreviewMimeType,
+  isKnownPreviewableExt,
+  isKnownPreviewableFile,
+  isValidUTF8,
+  resolveFilePreviewExt,
+  resolvePreviewKind,
+  shouldPrettyPrintJson,
+  sniffPreview,
+  type FilePreviewKind,
+  type FilePreviewSniff,
+} from './primitives/media/filePreview'
 
 export type WorkbenchSkin = 'edu' | 'sales'
 export type WorkbenchThemeMode = 'light' | 'dark'
@@ -99,6 +113,16 @@ export {
   type ModalShellController,
 } from './primitives/shell/useModalShell'
 export { useTextChangeMotion } from './primitives/motion/useTextChangeMotion'
+export { vStableHtml } from './primitives/motion/stableHtml'
+export {
+  nextTypewriterReveal,
+  useTypewriter,
+  type TypewriterOptions,
+} from './primitives/motion/useTypewriter'
+export {
+  useMarqueeSelect,
+  type UseMarqueeSelectOptions,
+} from './primitives/shell/useMarqueeSelect'
 export {
   default as CollapsibleText,
   type CollapsibleTextLabels,
