@@ -25,8 +25,10 @@ export * from './primitives/preferences/useFont'
 export * from './primitives/chat/sessionGrouping'
 export * from './primitives/chat/sessionSidebarBuckets'
 export * from './primitives/chat/sessionSidebarSourceFilter'
+export { default as SessionSourceFilter } from './primitives/chat/SessionSourceFilter.vue'
 export * from './primitives/chat/chatQuestionMinimap'
 export * from './primitives/chat/useChatQuestionMinimap'
+export { default as ChatQuestionMinimap, type ChatQuestionMinimapLabels } from './primitives/chat/ChatQuestionMinimap.vue'
 export * from './primitives/chat/htmlEscape'
 export * from './primitives/chat/citationMarkdown'
 export * from './primitives/chat/steerStreamFork'
@@ -120,6 +122,14 @@ export {
 } from './primitives/media/useImageCopyAction'
 
 export { default as PanelResizeHandle } from './primitives/shell/PanelResizeHandle.vue'
+export {
+  default as SettingDrawer,
+  SETTING_DRAWER_HEADER_ACTIONS_ID,
+  SETTING_DRAWER_DEFAULT_LABELS,
+  type SettingDrawerLabels,
+} from './primitives/shell/SettingDrawer.vue'
+export { default as SpotlightGuide } from './primitives/shell/SpotlightGuide.vue'
+export type { GuidePlacement, SpotlightGuideStep, SpotlightGuideLabels } from './primitives/shell/spotlightGuide'
 export { useArtifactDrawerController, type ArtifactDrawerOptions } from './primitives/shell/useArtifactDrawerController'
 export {
   default as SettingsModalShell,

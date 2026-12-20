@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN" data-wb-skin="edu" theme-mode="light">
+<head><meta charset="utf-8"><title>聊天与设置交互</title></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="t-icon-setting" viewBox="0 0 24 24"><path d="M3 5h18v2H3zM3 11h18v2H3zM3 17h18v2H3z" /></symbol>
+</svg>
+<div id="app"></div>
+<script type="module">
+import { computed, createApp, h, inject, provide, ref, shallowRef } from 'vue'
+import 'tdesign-vue-next/dist/tdesign.css'
+import '../dist/theme/base.css'
+import '../dist/theme/skins/edu.css'
+import '../dist/theme/tdesign.css'
+import '../dist/style.css'
+import {
+  SessionSourceFilter, ChatQuestionMinimap, SettingDrawer, SpotlightGuide,
+  SETTING_DRAWER_DEFAULT_LABELS, SETTING_DRAWER_HEADER_ACTIONS_ID,
+} from '../dist/index.js'
+
+const sources = [{ value: 'web', label: '网页' }, { value: 'api', label: '接口' }]
+const messages = [
+  { id: 'first', role: 'user', content: '第一问' },
+  { id: 'answer', role: 'assistant', content: '**回答**' },
+  { id: 'unmounted', role: 'user', content: '未渲染' },
+  { id: 'last', role: 'user', attachments: [{}] },
+]
+const events = []
+const initiallyActive = new URLSearchParams(location.search).has('active')
+const HeaderTarget = {
+  setup() {
+    const target = inject(SETTING_DRAWER_HEADER_ACTIONS_ID)
+    return () => h('div', { id: 'header-target' }, target)
+  },
+}
+const steps = initiallyActive ? [
+  { key: 'first', title: '定位', target: ':is(.missing, .session-source-filter__trigger)', before: () => { events.push('before') } },
+  { key: 'optional', title: '可选', target: '.missing', optional: true, interact: true },
+] : [
+  { key: 'start', title: '开始', desc: '第一步', before: () => { events.push('before') } },
+  { key: 'source', title: '切换来源', desc: '第二步', target: '.session-source-filter__trigger' },
+]
+createApp({
+  setup() {
+    const current = ref('web')
+    const container = shallowRef(null)
+    const localized = ref(false)
+    const drawer = ref(false)
+    const active = ref(initiallyActive)
+    const guide = ref(null)
+    provide(SETTING_DRAWER_DEFAULT_LABELS, computed(() => localized.value
+      ? { fullscreen: '放大', cancel: '返回', save: '提交' }
+      : { fullscreen: '展开', cancel: '退出' }))
+    window.interactions = {
+      events,
+      localize: () => { localized.value = true },
+    }
+    return () => [
+      h(SessionSourceFilter, {
+        sources, current: current.value, inline: true,
+        onSelect(value) { current.value = value; events.push(['select', value]) },
+      }),
+      h('div', { style: 'position: relative; font-size: 20px' }, [
+        h('div', { ref: container, style: 'height: 180px; overflow: auto' }, [
+          h('div', { class: 'msg_list', style: 'padding-left: 100px' },
+            messages.filter(m => m.id !== 'unmounted').map(m =>
+              h('div', { 'data-message-id': m.id, style: 'height: 140px' }, m.content))),
+        ]),
+        h(ChatQuestionMinimap, {
+          scrollContainer: container.value, messages,
+          labels: localized.value ? {
+            ariaLabel: '目录', title: '预览', attachmentPlaceholder: '文件',
+            position: (current, total) => current + ' of ' + total,
+          } : undefined,
+          onJump: id => events.push(['jump', id]),
+        }),
+      ]),
+      h('button', { onClick: () => { drawer.value = true } }, '打开抽屉'),
+      h(SettingDrawer, {
+        visible: drawer.value, title: '设置', icon: 'setting', maximizable: true, zIndex: 3100,
+        labels: { cancel: '放弃修改' }, confirmText: localized.value ? '应用修改' : '',
+        onConfirm: () => events.push('confirm'),
+        onCancel: () => events.push('cancel'),
+        'onUpdate:visible': value => { drawer.value = value; events.push(['visible', value]) },
+      }, {
+        default: () => h(HeaderTarget),
+        'header-actions': () => h('button', '检查'),
+        'header-extra': () => h('div', '设置步骤'),
+      }),
+      h('button', { onClick: () => guide.value.open() }, '打开引导'),
+      h(SpotlightGuide, {
+        ref: guide, active: active.value, steps, beforeDelayMs: 0,
+        labels: { next: '继续' },
+        resolveStep: localized.value ? step => ({ title: step.key, desc: '已切换' }) : undefined,
+        'onUpdate:active': value => { active.value = value; events.push(['active', value]) },
+        onStepChange: step => events.push(step),
+        onDismiss: () => events.push('dismiss'),
+        onFinish: () => events.push('finish'),
+      }),
+    ]
+  },
+}).mount('#app')
+</script>
+</body>
+</html>

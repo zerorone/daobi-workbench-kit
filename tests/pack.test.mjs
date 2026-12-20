@@ -104,6 +104,9 @@ for (const declaration of [
 for (const declaration of [
   'shell/PanelResizeHandle.vue.d.ts',
   'shell/SettingsModalShell.vue.d.ts',
+  'shell/SettingDrawer.vue.d.ts',
+  'shell/SpotlightGuide.vue.d.ts',
+  'shell/spotlightGuide.d.ts',
   'shell/useModalShell.d.ts',
   'shell/useMarqueeSelect.d.ts',
   'preferences/preferenceStorage.d.ts',
@@ -114,6 +117,8 @@ for (const declaration of [
   'chat/sessionSidebarSourceFilter.d.ts',
   'chat/chatQuestionMinimap.d.ts',
   'chat/useChatQuestionMinimap.d.ts',
+  'chat/SessionSourceFilter.vue.d.ts',
+  'chat/ChatQuestionMinimap.vue.d.ts',
   'chat/htmlEscape.d.ts',
   'chat/citationMarkdown.d.ts',
   'chat/steerStreamFork.d.ts',
