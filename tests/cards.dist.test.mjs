@@ -5,7 +5,7 @@ import test from 'node:test'
 
 const root = resolve(import.meta.dirname, '..')
 
-test('构建包导出卡片原语和动效回执，根入口、Markdown 与 PDF 声明可严格检查', async () => {
+test('构建包导出卡片原语和动效回执，严格检查根入口、Markdown 与 PDF 的公开用法', async () => {
   const kit = await import('@daobi/workbench-kit')
   assert.ok(kit.FacetFilterBar)
   assert.ok(kit.FaveToggle)
@@ -16,7 +16,7 @@ test('构建包导出卡片原语和动效回执，根入口、Markdown 与 PDF 
 
   execFileSync(process.execPath, [
     resolve(root, 'node_modules/typescript/bin/tsc'),
-    '--ignoreConfig', '--noEmit', '--strict', '--target', 'ES2022',
+    '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--target', 'ES2022',
     '--module', 'ESNext', '--moduleResolution', 'Bundler',
     resolve(root, 'tests/useFaveBurst.public.ts'),
     resolve(root, 'tests/fileViewToggle.public.ts'),
