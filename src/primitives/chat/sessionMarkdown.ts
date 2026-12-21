@@ -1,4 +1,4 @@
-import { KB_WEB_TAG_RE } from '../markdown/citationMarkdown.ts'
+import { KB_WEB_TAG_RE } from './citationMarkdown.ts'
 
 export interface SessionExportAttachment {
   file_name?: string

@@ -68,6 +68,7 @@ test('在途、活跃及闲置命中都按本次订阅策略交付，不影响�
     assert.equal(pool.peekActiveUrl(scope, type), undefined)
     assert.equal(pool.peekBlob(scope, type), item)
     strict()
+    assert.equal(pool.peekActiveUrl(scope, type), undefined)
     assert.equal(errors.length, 3)
     assert.deepEqual(updates, [])
   }

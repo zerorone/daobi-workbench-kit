@@ -145,7 +145,6 @@ for (const declaration of [
   'utils/traceAxis.d.ts',
   'utils/artifactLibrary.d.ts',
   'utils/frontendUpdate.d.ts',
-  'markdown/citationMarkdown.d.ts',
   'chat/steerStreamFork.d.ts',
   'chat/tool-capabilities.d.ts',
   'chat/knowledgeTrace.d.ts',
