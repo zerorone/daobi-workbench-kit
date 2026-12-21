@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { computed, createCommentVNode, createSSRApp, Fragment, h } from 'vue'
+import { computed, createCommentVNode, createRenderer, createSSRApp, Fragment, h, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import * as kit from '@daobi/workbench-kit'
 
@@ -18,6 +18,15 @@ test('命令结果保留选中态、图标、零分、徽标和快捷键提示',
   assert.match(html, /cmdk-item__badge--keyword[^>]*>Docs</)
   assert.match(html, /cmdk-item__score[^>]*>0%</)
   assert.match(html, /<kbd[^>]*>⌘<\/kbd><kbd[^>]*>3<\/kbd>/)
+})
+
+test('命令结果将标题和副标题中的 HTML 作为纯文本转义', async () => {
+  const html = await renderToString(h(kit.ResultItem, {
+    index: 0, title: '<b>Notes & tasks</b>', subtitle: '<em title="draft">Preview</em>',
+  }))
+  assert.ok(html.includes('&lt;b&gt;Notes &amp; tasks&lt;/b&gt;'))
+  assert.ok(html.includes('&lt;em title=&quot;draft&quot;&gt;Preview&lt;/em&gt;'))
+  assert.doesNotMatch(html, /<b>|<em\b/)
 })
 
 test('结果的四个插槽替换默认内容，保留徽标与百分比', async () => {
@@ -71,6 +80,25 @@ test('命令进度在服务端按起点计时，缺少运行文案时省略标�
   assert.doesNotMatch(finished, /is-running|aria-label|\p{Script=Han}/u)
 })
 
+test('运行中的命令进度卸载时清除自己的定时器', t => {
+  const timer = Symbol('timer')
+  const start = t.mock.method(globalThis, 'setInterval', () => timer)
+  const clear = t.mock.method(globalThis, 'clearInterval', () => {})
+  const renderer = createRenderer({
+    createElement: () => ({}), createComment: () => ({}), createText: () => ({}),
+    insert() {}, remove() {}, patchProp() {}, setElementText() {}, setText() {},
+  })
+  const app = renderer.createApp(kit.SandboxCommandProgress, {
+    progress: { command: 'npm test', started_at: new Date().toISOString(), output: '', done: false },
+  })
+  app.mount({})
+  assert.equal(start.mock.callCount(), 1)
+  assert.equal(clear.mock.callCount(), 0)
+  app.unmount()
+  assert.equal(clear.mock.callCount(), 1)
+  assert.equal(clear.mock.calls[0].arguments[0], timer)
+})
+
 const labels = {
   formatToday: time => 'Today ' + time,
   formatYesterday: time => 'Yesterday ' + time,
@@ -100,10 +128,10 @@ test('时间戳按本地日期选择四种格式，保留原始 datetime', async
   }
 })
 
-test('时间戳支持对象、计算值和 getter 注入，显式文案优先，缺少文案或有效时间则隐藏', async t => {
+test('时间戳支持对象、ref、计算值和 getter 注入，显式文案优先，缺少文案或有效时间则隐藏', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 5, 15, 12).getTime() })
   const value = '2020-01-02T03:04:05'
-  for (const provided of [labels, computed(() => labels), () => labels]) {
+  for (const provided of [labels, ref(labels), computed(() => labels), () => labels]) {
     assert.match(await timestamp(value, undefined, provided), />2020\/1\/2\/03:04</)
   }
   const local = { ...labels, formatOtherYear: () => 'Override' }

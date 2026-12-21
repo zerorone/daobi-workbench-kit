@@ -1,4 +1,4 @@
-import type { ComputedRef, InjectionKey } from 'vue'
+import type { InjectionKey, MaybeRefOrGetter } from 'vue'
 
 export type MessageTimestampFormatter = (time: string) => string
 
@@ -9,6 +9,5 @@ export interface MessageTimestampLabels {
   formatOtherYear: (year: number, month: number, day: number, time: string) => string
 }
 
-export const MESSAGE_TIMESTAMP_LABELS: InjectionKey<
-  MessageTimestampLabels | ComputedRef<MessageTimestampLabels> | (() => MessageTimestampLabels)
-> = Symbol('messageTimestampLabels')
+export const MESSAGE_TIMESTAMP_LABELS: InjectionKey<MaybeRefOrGetter<MessageTimestampLabels>> =
+  Symbol('messageTimestampLabels')

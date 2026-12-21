@@ -16,7 +16,7 @@ export default defineComponent({
     count: Number,
     action: String,
   },
-  emits: ['action'],
+  emits: { action: () => true },
   setup(props, { emit, slots }) {
     return () => {
       const content = slots.default?.()

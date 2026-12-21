@@ -48,6 +48,11 @@ test('打包验收接受具有完整导出和正确源码提交的测试归档',
   assert.doesNotThrow(() => verifyPackContents(tarFixture(t), identity))
 })
 
+test('时间戳组件的公开声明不要求消费方开启 TypeScript 扩展名导入', () => {
+  const declaration = new URL('../dist/primitives/chat/MessageTimestamp.d.vue.ts', import.meta.url)
+  assert.doesNotMatch(readFileSync(declaration, 'utf8'), /['"]\.{1,2}\/[^'"]+\.ts['"]/)
+})
+
 test('打包验收拒绝混入没有源码的历史声明', t => {
   const extra = 'dist/components/Removed.d.ts'
   assert.throws(() => verifyPackContents(tarFixture(t, { [extra]: 'export {}' }), identity), {
@@ -153,7 +158,6 @@ for (const declaration of [
   'chat/rag-pipeline-history.d.ts',
   'chat/rag-pipeline-state.d.ts',
   'chat/messageTimestamp.d.ts',
-  'chat/conversationTime.d.ts',
   'chat/MessageTimestamp.d.vue.ts',
   'chat/messageTimestampLabels.d.ts',
   'chat/SandboxCommandProgress.d.vue.ts',

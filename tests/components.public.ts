@@ -4,7 +4,7 @@ import {
   type SandboxCommandProgressState, type MessageTimestampFormatter, type MessageTimestampLabels,
   type MaterialUploaderExpose, type ReadMediaResource, type RetainMediaUrlOptions,
 } from '@daobi/workbench-kit'
-import { computed, provide } from 'vue'
+import { computed, provide, ref } from 'vue'
 import { ensureMermaidInitialized, normalizeCachedMermaidSvgs, type CachedMermaidSvgHtml } from '@daobi/workbench-kit/markdown'
 import { PdfViewer } from '@daobi/workbench-kit/pdf'
 
@@ -38,6 +38,8 @@ const result: InstanceType<typeof ResultItem>['$props'] = {
   index: 0, badgeVariant: 'vector', shortcut: 1, onHover: (index: number) => index, onPrimary() {},
 }
 const group: InstanceType<typeof ResultGroup>['$props'] = { label: 'Results', count: 1, action: 'Clear', onAction() {} }
+// @ts-expect-error 分组操作事件不携带参数。
+group.onAction?.('Clear')
 const progress: SandboxCommandProgressState = { command: 'npm test', started_at: '', output: '', done: false }
 const command: InstanceType<typeof SandboxCommandProgress>['$props'] = { progress, runningAriaLabel: 'Executing' }
 // @ts-expect-error 进度对象必须包含完成状态。
@@ -51,6 +53,7 @@ const labels: MessageTimestampLabels = {
   formatOtherYear: (year, month, day, time) => [year, month, day, time].join('/'),
 }
 provide(MESSAGE_TIMESTAMP_LABELS, labels)
+provide(MESSAGE_TIMESTAMP_LABELS, ref(labels))
 provide(MESSAGE_TIMESTAMP_LABELS, computed(() => labels))
 provide(MESSAGE_TIMESTAMP_LABELS, () => labels)
 const stamp: InstanceType<typeof MessageTimestamp>['$props'] = { value: progress.started_at, labels }

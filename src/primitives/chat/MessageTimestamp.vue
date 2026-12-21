@@ -4,8 +4,8 @@
 
 <script setup lang="ts">
 import { computed, inject, toValue } from 'vue'
-import { getConversationTimestampModel } from './conversationTime.ts'
-import { MESSAGE_TIMESTAMP_LABELS, type MessageTimestampLabels } from './messageTimestampLabels.ts'
+import { getConversationTimestampModel } from './messageTimestamp'
+import { MESSAGE_TIMESTAMP_LABELS, type MessageTimestampLabels } from './messageTimestampLabels'
 
 const props = defineProps<{
   value?: unknown
