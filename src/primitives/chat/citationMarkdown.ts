@@ -1,7 +1,8 @@
 import { escapeHtml } from './htmlEscape.ts'
+import { KB_WEB_TAG_RE } from '../markdown/citationMarkdown.ts'
 
-/** 模型输出可能省略自闭合标签的斜线。 */
-export const KB_WEB_TAG_RE = /<(?:kb|web)\b[^>]*?\s*\/?>/g
+export { KB_WEB_TAG_RE }
+
 const KB_TAG_ATTR_RE = /<kb\b([^>]*?)\s*\/?>/g
 const WEB_TAG_ATTR_RE = /<web\b([^>]*?)\s*\/?>/g
 

@@ -1,6 +1,6 @@
 {
   "name": "@daobi/workbench-kit",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Shared UI skins and zero-business-dependency primitives for WeKnora-EDU and SalesDeck",
   "type": "module",
   "private": false,
@@ -37,6 +37,9 @@
     "./styles/settings-section.less": "./dist/styles/settings-section.less",
     "./styles/channel-panel-list.less": "./dist/styles/channel-panel-list.less",
     "./styles/tool-results.less": "./dist/styles/tool-results.less",
+    "./styles/artifact-filter-tabs.less": "./dist/styles/artifact-filter-tabs.less",
+    "./styles/group-tone.css": "./dist/styles/group-tone.css",
+    "./styles/group-order.css": "./dist/styles/group-order.css",
     "./style.css": "./dist/style.css",
     "./pdf": {
       "types": "./dist/pdf.d.ts",

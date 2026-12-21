@@ -60,4 +60,52 @@ test('MediaImage 视口、占位和切档', { timeout: 40_000 }, async t => {
     await viewer.waitFor({ state: 'detached' })
     assert.equal(await page.evaluate(url => fetch(url).then(r => r.ok, () => false), original), false)
   })
+
+  await t.test('默认拒绝伪装的 PNG 和 SVG，显示错误插槽且不挂载图片', async () => {
+    for (const type of ['text/plain', 'image/svg+xml']) {
+      const result = await page.evaluate(async type => {
+        const { mountProbe, png } = window.mediaFixture
+        const blob = new Blob([type === 'text/plain' ? png : '<svg xmlns="http://www.w3.org/2000/svg"/>'], { type })
+        const probe = mountProbe(type, async () => ({ blob, variant: 'original', cropped: false }))
+        await new Promise(requestAnimationFrame)
+        const state = probe.state()
+        probe.unmount()
+        return state
+      }, type)
+      assert.deepEqual(result, ['图片格式错误', 0, false], type)
+    }
+  })
+
+  await t.test('从宽松切回严格模式时重新校验已显示的图片', async () => {
+    assert.deepEqual(await page.evaluate(async () => {
+      const { mountProbe, png } = window.mediaFixture
+      const blob = new Blob([png], { type: 'text/plain' })
+      const probe = mountProbe('switch', async () => ({ blob, variant: 'original', cropped: false }), false)
+      await new Promise(requestAnimationFrame)
+      const before = probe.state()[1]
+      probe.strict.value = true
+      await new Promise(requestAnimationFrame)
+      const after = probe.state()
+      probe.unmount()
+      return [before, after[1], after[0]]
+    }), [1, 0, '图片格式错误'])
+  })
+
+  await t.test('卸载立即取消在途请求，迟到的成功响应不会回填', async () => {
+    assert.deepEqual(await page.evaluate(async () => {
+      const { mountProbe, png } = window.mediaFixture
+      let requestSignal, finish
+      const probe = mountProbe('late', (_, variant, signal) => new Promise(resolve => {
+        requestSignal = signal
+        finish = () => resolve({ blob: new Blob([png], { type: 'image/png' }), variant, cropped: false })
+      }))
+      await new Promise(requestAnimationFrame)
+      const before = requestSignal.aborted
+      probe.unmount()
+      const after = requestSignal.aborted
+      finish()
+      await new Promise(requestAnimationFrame)
+      return [before, after, ...probe.state()]
+    }), [false, true, '', 0, false])
+  })
 })

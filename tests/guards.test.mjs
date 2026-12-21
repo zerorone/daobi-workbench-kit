@@ -13,6 +13,13 @@ const PEER_DEPS = new Set(Object.keys(pkg.peerDependencies ?? {}))
 const parser = new API()
 after(() => parser.close())
 
+test('共享包保持零直接运行时依赖，不要求安装 Less', () => {
+  assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [])
+  for (const section of ['devDependencies', 'peerDependencies', 'optionalDependencies']) {
+    assert.equal(pkg[section]?.less, undefined, section)
+  }
+})
+
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry)
@@ -273,13 +280,18 @@ function computedToken(tokens, name) {
   return result
 }
 
-test('共享 Less 的每个令牌在两种皮肤的明暗模式下都能完整解析', t => {
-  const files = walk(join(SRC_ROOT, 'styles')).filter(file => file.endsWith('.less'))
-  assert.equal(files.length, 16)
+test('共享 Less 和 CSS 的每个令牌在两种皮肤的明暗模式下都能完整解析', t => {
+  const files = walk(join(SRC_ROOT, 'styles')).filter(file => /\.(less|css)$/.test(file))
+  assert.equal(files.filter(file => file.endsWith('.less')).length, 17)
+  assert.equal(files.filter(file => file.endsWith('.css')).length, 2)
   const refs = new Set()
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
-    for (const [, key] of source.matchAll(/var\(\s*(--wb-[\w-]+)/g)) refs.add(key)
+    for (const [, key] of source.matchAll(/var\(\s*(--wb-[\w-]+)/g)) {
+      if (file === join(SRC_ROOT, 'styles/group-tone.css') && key.startsWith('--wb-tone-')) {
+        assert.match(source, new RegExp(key + '\\s*:'))
+      } else refs.add(key)
+    }
   }
   assert.ok(refs.size > 0)
   for (const skin of ['edu', 'sales']) {
@@ -292,6 +304,24 @@ test('共享 Less 的每个令牌在两种皮肤的明暗模式下都能完整�
       }
       t.diagnostic([skin, mode].join('/') + ' 完整解析 ' + refs.size + ' 个共享令牌')
     }
+  }
+})
+
+test('分组色板保留标签与圆点选择器，明暗亮度、色度和八种色相均有定义', () => {
+  const source = readFileSync(join(SRC_ROOT, 'styles/group-tone.css'), 'utf8')
+  assert.doesNotMatch(source, /--(?!wb-)[\w-]+\s*:/)
+  for (const selector of ['.edu-group-tag.t-tag', '.edu-group-dot']) {
+    assert.ok(source.includes(selector + '[data-tone]'))
+    assert.ok(source.includes(selector + '[data-tone="none"]'))
+  }
+  for (const root of [':root', ':root[theme-mode="dark"]']) {
+    const block = source.split(root + ' {')[1].split('}')[0]
+    assert.match(block, /--wb-tone-l-text:\s*[\d.]+%/)
+    assert.match(block, /--wb-tone-l-soft:\s*[\d.]+%/)
+    assert.match(block, /--wb-tone-c:\s*[\d.]+/)
+  }
+  for (let i = 0; i < 8; i++) {
+    assert.ok(source.includes('[data-tone="' + i + '"] { --wb-tone-h:'))
   }
 })
 

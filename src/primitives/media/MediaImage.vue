@@ -10,9 +10,10 @@ const props = withDefaults(defineProps<{
   variant?: MediaVariant
   eager?: boolean
   allowPlaceholder?: boolean
+  requireRasterMime?: boolean
   alt?: string
   objectFit?: 'contain' | 'cover'
-}>(), { variant: 'original', alt: '', objectFit: 'contain' })
+}>(), { variant: 'original', alt: '', objectFit: 'contain', requireRasterMime: true })
 
 type Frame = {
   variant: MediaVariant
@@ -63,6 +64,7 @@ function retain(scope: AbortSignal, variant: MediaVariant, placeholder: boolean)
   const current = () => frame === shown.value || frame === pending.value
   const lease = sharedMediaPool.retainUrl(scope, props.resourceKey, {
     variant, read: props.read, priority: props.eager ? 'high' : 'normal',
+    requireRasterMime: props.requireRasterMime,
     onUpdate(value) {
       if (!current()) return
       if (!value) {
@@ -111,13 +113,13 @@ watch([element, () => props.eager], ([target, eager], _, onCleanup) => {
   onCleanup(() => stop?.())
 }, { flush: 'post' })
 
-watch([visible, () => props.accessScope, () => props.resourceKey, () => props.read, () => props.variant],
-  ([inView, scope, key, read, variant], [, oldScope, oldKey, oldRead]) => {
+watch([visible, () => props.accessScope, () => props.resourceKey, () => props.read, () => props.requireRasterMime, () => props.variant],
+  ([inView, scope, key, read, strict, variant], [, oldScope, oldKey, oldRead, oldStrict]) => {
     if (!inView || !scope || scope.aborted || !key) {
       clear()
       return
     }
-    if (scope !== oldScope || key !== oldKey || read !== oldRead) clear()
+    if (scope !== oldScope || key !== oldKey || read !== oldRead || strict !== oldStrict) clear()
     request(scope, variant)
   },
 )

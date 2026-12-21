@@ -1,0 +1,38 @@
+/* 话术组 / 规则分组的标签色板（编号 7）。色相固定、明度随主题切换，深浅色下文字与底色都保持可读。
+ * 用法：<t-tag class="edu-group-tag" :data-tone="groupTone(groups, id)"> 与 <span class="edu-group-dot" :data-tone="…">。 */
+:root {
+  --wb-tone-l-text: 42%;
+  --wb-tone-l-soft: 95%;
+  --wb-tone-c: 0.13;
+}
+:root[theme-mode="dark"] {
+  --wb-tone-l-text: 82%;
+  --wb-tone-l-soft: 30%;
+  --wb-tone-c: 0.1;
+}
+[data-tone="0"] { --wb-tone-h: 25; }
+[data-tone="1"] { --wb-tone-h: 250; }
+[data-tone="2"] { --wb-tone-h: 150; }
+[data-tone="3"] { --wb-tone-h: 70; }
+[data-tone="4"] { --wb-tone-h: 300; }
+[data-tone="5"] { --wb-tone-h: 200; }
+[data-tone="6"] { --wb-tone-h: 340; }
+[data-tone="7"] { --wb-tone-h: 110; }
+
+#app .edu-group-tag.t-tag[data-tone] {
+  color: oklch(var(--wb-tone-l-text) var(--wb-tone-c) var(--wb-tone-h));
+  background: oklch(var(--wb-tone-l-soft) calc(var(--wb-tone-c) / 4) var(--wb-tone-h));
+  border-color: transparent;
+}
+.edu-group-dot[data-tone] {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--wb-radius-round);
+  background: oklch(var(--wb-tone-l-text) var(--wb-tone-c) var(--wb-tone-h));
+}
+#app .edu-group-tag.t-tag[data-tone="none"] {
+  color: var(--wb-text-secondary);
+  background: var(--wb-surface-secondary);
+}
+.edu-group-dot[data-tone="none"] { background: var(--wb-text-muted); }

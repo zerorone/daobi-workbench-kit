@@ -1,0 +1,36 @@
+.artifact-filter-tabs() {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--wb-radius-md);
+  background: var(--wb-surface-secondary);
+
+  button {
+    padding: 5px 12px;
+    border: 0;
+    border-radius: var(--wb-radius-control-sm);
+    background: transparent;
+    color: var(--wb-text-secondary);
+    font: inherit;
+    font-size: var(--wb-text-sm);
+    cursor: pointer;
+    transition: background var(--wb-motion-fast) ease, color var(--wb-motion-fast) ease;
+
+    &:hover {
+      color: var(--wb-text-primary);
+    }
+
+    &[aria-selected='true'],
+    &[aria-pressed='true'] {
+      background: var(--wb-surface-panel);
+      color: var(--wb-color-primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--wb-color-primary);
+      outline-offset: 2px;
+    }
+  }
+}

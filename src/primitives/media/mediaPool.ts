@@ -1,3 +1,5 @@
+import { isRasterProtectedFile } from './protectedResource.ts'
+
 export type MediaVariant = 'thumb' | 'preview' | 'original'
 export type MediaPriority = 'normal' | 'high'
 export type MediaFailurePolicy = 'none' | 'transient-503' | 'streaming-cooldown'
@@ -34,6 +36,8 @@ export interface LoadMediaBlobOptions extends MediaReadOptions {
 
 export interface RetainMediaUrlOptions extends MediaReadOptions {
   allowSvg?: boolean
+  /** 只接受非 SVG 的图片 MIME，优先于 allowSvg。 */
+  requireRasterMime?: boolean
   onUpdate: (value: ActiveMediaUrl | undefined) => void
   onMissing?: () => void
   onError?: (error: unknown) => void
@@ -92,6 +96,7 @@ type HttpFailure = { name?: string; status?: number; $httpStatus?: number; heade
 
 type Subscription = {
   allowSvg: boolean
+  requireRasterMime: boolean
   finish: (result: ReadResult) => void
   job?: ReadJob
   closed?: boolean
@@ -159,6 +164,10 @@ function svgResource(resource: LoadedMediaResource) {
 }
 
 function deliver(subscriber: Subscription, result: ReadResult) {
+  if (result.kind === 'loaded' && subscriber.requireRasterMime && !isRasterProtectedFile(result.resource)) {
+    subscriber.finish({ kind: 'failed', error: new TypeError('需要非 SVG 图片的 MIME 类型') })
+    return false
+  }
   if (result.kind === 'loaded' && !subscriber.allowSvg && svgResource(result.resource)) {
     subscriber.finish({ kind: 'failed', error: new TypeError('图片不支持 SVG 格式') })
     return false
@@ -499,6 +508,7 @@ class MediaPool implements ProtectedMediaPool {
       }
       const subscriber: Subscription = {
         allowSvg: true,
+        requireRasterMime: false,
         finish(result) {
           signal?.removeEventListener('abort', abort)
           if (result.kind === 'loaded') resolve(result.resource)
@@ -519,6 +529,7 @@ class MediaPool implements ProtectedMediaPool {
     let active: MediaUrlLease | undefined
     const subscriber: Subscription = {
       allowSvg: options.allowSvg ?? false,
+      requireRasterMime: options.requireRasterMime ?? false,
       finish: result => {
         if (result.kind === 'loaded') {
           const entry = this.activate(owner, result.resource)

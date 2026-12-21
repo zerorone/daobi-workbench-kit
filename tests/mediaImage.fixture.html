@@ -66,7 +66,21 @@
         ]),
         sample('lazy', '视口内读取', { objectFit: 'cover' }),
       ]).mount('#app')
-      window.mediaFixture = { requests, finish }
+      function mountProbe(key, read, initial) {
+        const host = document.createElement('div')
+        const strict = ref(initial)
+        const scope = new AbortController().signal
+        const app = createApp(() => h(kit.MediaImage, {
+          resourceKey: key, accessScope: scope, eager: true, read,
+          ...(strict.value === undefined ? {} : { requireRasterMime: strict.value }),
+        }, { error: () => '图片格式错误' }))
+        app.mount(host)
+        return {
+          strict, unmount: () => app.unmount(),
+          state: () => [host.textContent, host.querySelectorAll('img').length, Boolean(kit.sharedMediaPool.peekBlob(scope, key))],
+        }
+      }
+      window.mediaFixture = { requests, finish, mountProbe, png }
     }
   </script>
 </body>

@@ -59,12 +59,13 @@ const sharedStyles = [
   'dropdown-menu', 'markdown', 'chat-markdown', 'chat-hljs', 'chat-hljs-dark', 'artifact-file-icon',
   'chat-message-shared', 'chat-resource-chips', 'chat-citations', 'chat-timeline-loading', 'suggested-questions',
   'resource-card', 'provider-card', 'settings-section', 'channel-panel-list', 'tool-results',
-]
+  'artifact-filter-tabs',
+].map(name => name + '.less').concat(['group-tone.css', 'group-order.css'])
 
-test('共享 Less 子路径逐个导出原样复制的样式表', () => {
+test('共享 Less 与 CSS 子路径逐个导出原样复制的样式表', () => {
   assert.deepEqual(sideEffects, ['**/*.css', '**/*.less'])
   for (const name of sharedStyles) {
-    const path = 'styles/' + name + '.less'
+    const path = 'styles/' + name
     assert.equal(publicExports['./' + path], './dist/' + path)
     const exported = new URL(import.meta.resolve(pkg.name + '/' + path))
     assert.equal(readFileSync(exported, 'utf8'), readFileSync(new URL('../src/' + path, import.meta.url), 'utf8'), name)
@@ -128,6 +129,23 @@ for (const declaration of [
   'chat/ChatQuestionMinimap.d.vue.ts',
   'chat/htmlEscape.d.ts',
   'chat/citationMarkdown.d.ts',
+  'chat/sessionMarkdown.d.ts',
+  'chat/useChatSandboxPanel.d.ts',
+  'chat/rewindView.d.ts',
+  'chat/finalAnswer.d.ts',
+  'chat/legacy-tool-names.d.ts',
+  'chat/sessionActivityState.d.ts',
+  'markdown/markdownEditing.d.ts',
+  'markdown/markdownTableNormalize.d.ts',
+  'markdown/mermaidStreaming.d.ts',
+  'media/htmlPreview.d.ts',
+  'utils/apiPlaygroundSSE.d.ts',
+  'utils/resourceSorting.d.ts',
+  'utils/wikiLineDiff.d.ts',
+  'utils/traceAxis.d.ts',
+  'utils/artifactLibrary.d.ts',
+  'utils/frontendUpdate.d.ts',
+  'markdown/citationMarkdown.d.ts',
   'chat/steerStreamFork.d.ts',
   'chat/tool-capabilities.d.ts',
   'chat/knowledgeTrace.d.ts',
@@ -156,7 +174,7 @@ for (const declaration of [
 }
 
 for (const path of [
-  ...sharedStyles.map(name => 'dist/styles/' + name + '.less'),
+  ...sharedStyles.map(name => 'dist/styles/' + name),
   'dist/components/AgentAvatar.d.vue.ts',
   'dist/markdown.js', 'dist/markdown.d.ts', 'dist/pdf.js', 'dist/pdf.d.ts',
 ]) {

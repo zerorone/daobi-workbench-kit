@@ -17,6 +17,78 @@ function controlledReads(t) {
   return { requests, read }
 }
 
+test('严格订阅拒绝伪装的 PNG 和 SVG，不创建 URL 或缓存', async t => {
+  const pool = kit.createProtectedMediaPool()
+  t.after(() => pool.disposeAll())
+  const scope = new AbortController().signal
+  const create = t.mock.method(URL, 'createObjectURL')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPwm9AKAAKTAWRp+9zZAAAAAElFTkSuQmCC', 'base64')
+  for (const type of ['text/plain', 'image/svg+xml', 'image/svg+xml; charset=utf-8', '']) {
+    const errors = []
+    const updates = []
+    const blob = new Blob([type.startsWith('image/') ? '<svg/>' : png], { type })
+    pool.retainUrl(scope, type, {
+      requireRasterMime: true, allowSvg: true, read: async () => ({ ...resource(), blob }),
+      onUpdate: value => updates.push(value), onError: error => errors.push(error),
+    })
+    await setImmediate()
+    assert.equal(errors.length, 1, type)
+    assert.ok(errors[0] instanceof TypeError)
+    assert.deepEqual(updates, [])
+    assert.equal(pool.peekActiveUrl(scope, type), undefined)
+    assert.equal(pool.peekBlob(scope, type), undefined)
+    assert.equal(create.mock.callCount(), 0)
+  }
+})
+
+test('在途、活跃及闲置命中都按本次订阅策略交付，不影响宽松订阅', async t => {
+  const pool = kit.createProtectedMediaPool()
+  t.after(() => pool.disposeAll())
+  const scope = new AbortController().signal
+  const { requests, read } = controlledReads(t)
+  for (const type of ['image/svg+xml', 'text/plain']) {
+    const errors = []
+    const updates = []
+    const strict = () => pool.retainUrl(scope, type, {
+      read, requireRasterMime: true, onUpdate: value => updates.push(value), onError: error => errors.push(error),
+    })
+    let active
+    if (type === 'text/plain') strict()
+    const lease = pool.retainUrl(scope, type, {
+      read, allowSvg: type === 'image/svg+xml', onUpdate: value => { active = value },
+    })
+    if (type === 'image/svg+xml') strict()
+    const item = { ...resource(), blob: new Blob(['data'], { type }) }
+    requests.at(-1).resolve(item)
+    await setImmediate()
+    assert.equal(active.resource, item)
+    strict()
+    assert.ok(resolveObjectURL(active.url))
+    lease.release()
+    assert.equal(pool.peekActiveUrl(scope, type), undefined)
+    assert.equal(pool.peekBlob(scope, type), item)
+    strict()
+    assert.equal(errors.length, 3)
+    assert.deepEqual(updates, [])
+  }
+  assert.equal(requests.length, 2)
+})
+
+test('最后一个租约释放立即中止读取，忽略迟到的响应', async t => {
+  const pool = kit.createProtectedMediaPool()
+  t.after(() => pool.disposeAll())
+  const scope = new AbortController().signal
+  const { requests, read } = controlledReads(t)
+  const updates = []
+  const lease = pool.retainUrl(scope, 'late', { read, requireRasterMime: true, onUpdate: value => updates.push(value) })
+  lease.release()
+  assert.equal(requests[0].signal.aborted, true)
+  requests[0].resolve(resource())
+  await setImmediate()
+  assert.deepEqual(updates, [])
+  assert.equal(pool.peekBlob(scope, 'late'), undefined)
+})
+
 test('文档池最多四路，共享池用第三路提升已排队的高优读取', async t => {
   const scope = new AbortController()
   assert.equal(typeof kit.documentCardPool?.loadBlob, 'function')
