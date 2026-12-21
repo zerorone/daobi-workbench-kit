@@ -166,4 +166,8 @@ const emit = defineEmits<{
 }
 
 .memory-hint { margin: 6px 0 0; color: var(--wb-text-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-forget { transition: none; }
+}
 </style>

@@ -37,7 +37,8 @@ async function checkThought(page) {
   const content = page.locator('.content-inner')
   const dot = page.locator('.thinking-dot')
   assert.equal(await css(page.locator('.thinking-text'), 'fontSize'), '12px')
-  assert.equal(await css(content, 'fontSize'), '13px')
+  assert.equal(await css(content, 'fontSize'), '12px')
+  assert.equal(await css(page.locator('.toggle-icon'), 'fontSize'), '14px')
   assert.equal(await header.isDisabled(), true)
   assert.notEqual(await css(dot, 'animationName'), 'none')
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -94,6 +95,7 @@ async function checkMemory(page) {
   assert.equal(await css(step.locator('.memory-kind').first(), 'fontSize'), '12px')
   await step.locator('.memory-row').first().hover()
   const forget = button(step, 'Forget')
+  assert.equal(await css(forget.first(), 'transitionDuration'), '0s')
   await forget.first().click()
   assert.equal(await forget.first().isDisabled(), true)
   assert.equal(await forget.last().isDisabled(), false)
@@ -144,6 +146,47 @@ test('并行编辑保留草稿，刷新元数据与保存只结束当前字段�
   await button(first, 'Confirm').click()
   assert.equal(await first.locator('.is-just-removed .credential-faux-text').textContent(), 'Removed')
   assert.deepEqual(await page.evaluate(() => fixture.events.slice(3)), [['remove', 'first'], 'changed'])
+  // 父级 meta 未刷新时：保存后点编辑并取消，不得回退为未配置；移除后点编辑并取消，不得复活为已配置。
+  await button(second, 'Set').click()
+  await second.locator('input').fill('second-secret')
+  await button(second, 'Save').click()
+  assert.equal(await second.locator('.credential-faux-text').textContent(), 'Configured')
+  await button(second, 'Edit').click()
+  await button(second, 'Cancel').click()
+  assert.equal(await second.locator('.credential-faux-text').textContent(), 'Configured')
+  // 移除场景同样验证父级 meta 滞后为 true 时取消编辑不会复活。
+  await page.evaluate(() => { fixture.meta.value.second.configured = true })
+  await button(second, 'Remove').click()
+  await button(second, 'Confirm').click()
+  assert.equal(await second.locator('.is-just-removed .credential-faux-text').textContent(), 'Removed')
+  await second.locator('.credential-faux-input').click()
+  await button(second, 'Cancel').click()
+  assert.equal(await second.locator('.credential-faux-text').textContent(), 'Removed')
+})
+
+test('动态移除并重新添加字段时丢弃旧编辑态与迟到请求', options, async t => {
+  const page = await start(t)
+  const second = page.locator('.credential-row').last()
+  await page.evaluate(() => {
+    fixture.api.value = {
+      save: () => new Promise(resolve => { fixture.finishSave = resolve }),
+      remove: async () => {},
+    }
+  })
+  await button(second, 'Set').click()
+  await second.locator('input').fill('stale-draft')
+  await button(second, 'Save').click()
+  assert.equal(await button(second, 'Save').isDisabled(), true)
+  // 动态移除 second 后重新加回，应重置为 meta 未配置态且忽略旧在途保存响应。
+  await page.evaluate(() => { fixture.fields.value = [fixture.fields.value[0]] })
+  assert.equal(await page.locator('.credential-row').count(), 1)
+  await page.evaluate(() => { fixture.finishSave({ first: { configured: true }, second: { configured: true } }) })
+  await page.evaluate(() => {
+    fixture.fields.value = [...fixture.fields.value, { key: 'second', label: 'Second', placeholder: 'Custom' }]
+  })
+  assert.equal(await second.locator('input').count(), 0)
+  assert.equal(await second.locator('.credential-faux-text').textContent(), 'Empty')
+  assert.deepEqual(await page.evaluate(() => fixture.events), [])
 })
 
 test('失败通知保留错误对象，保存失败保留输入，移除失败可重试', options, async t => {

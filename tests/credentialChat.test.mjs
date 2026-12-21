@@ -101,9 +101,9 @@ function mountRows(t) {
   })
   const root = make('root')
   const api = shallowRef({ async remove() {} })
-  const fields = ['one', 'two'].map(key => ({ key, label: key }))
+  const fields = ref(['one', 'two'].map(key => ({ key, label: key })))
   const meta = { one: { configured: true }, two: { configured: true } }
-  const app = renderer.createApp(() => h(kit.CredentialResource, { fields, labels, meta, api: api.value, notify: assert.fail }))
+  const app = renderer.createApp(() => h(kit.CredentialResource, { fields: fields.value, labels, meta, api: api.value, notify: assert.fail }))
   app.mount(root)
   const nodes = node => [node, ...node.children.flatMap(nodes)]
   const texts = () => nodes(root).map(el => el.text).filter(Boolean)
@@ -114,7 +114,11 @@ function mountRows(t) {
     await nextTick()
   }
   return {
-    texts, async remove() { await click('Remove'); await click('Confirm') },
+    texts, click, async remove() { await click('Remove'); await click('Confirm') },
+    async setFields(keys) {
+      fields.value = keys.map(key => ({ key, label: key }))
+      await nextTick()
+    },
     async changeResource() {
       api.value = { async remove() {} }
       meta.one.configured = meta.two.configured = false
@@ -166,4 +170,22 @@ test('带移除提示的凭证行卸载时取消未到期的定时器', async t 
   assert.equal(cancellations(), 0)
   rows.unmount()
   assert.equal(cancellations(), 1)
+})
+
+test('动态移除字段时取消该字段的移除定时器，不影响保留字段', async t => {
+  const start = t.mock.method(globalThis, 'setTimeout', () => Symbol('timer'))
+  const clear = t.mock.method(globalThis, 'clearTimeout', () => {})
+  const rows = mountRows(t)
+  await rows.remove()
+  await rows.remove()
+  const [firstTimer, secondTimer] = start.mock.calls.filter(call => call.arguments[1] === 2400).map(call => call.result)
+  assert.ok(firstTimer && secondTimer)
+  await rows.setFields(['two'])
+  assert.deepEqual(
+    clear.mock.calls.map(call => call.arguments[0]).filter(id => id === firstTimer || id === secondTimer),
+    [firstTimer],
+  )
+  await rows.setFields(['one', 'two'])
+  assert.ok(rows.texts().includes('Ready'))
+  rows.unmount()
 })

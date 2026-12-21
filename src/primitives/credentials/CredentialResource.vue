@@ -114,15 +114,23 @@ watch(() => props.api, () => {
   syncMeta(props.meta)
 }, { flush: 'sync' })
 watch(() => props.meta, meta => syncMeta(meta), { immediate: true, deep: true })
-// 切换语言也会重建字段列表，不能用尚未刷新的父级快照覆盖本地保存结果。
-watch(() => props.fields.map(field => field.key), () => syncMeta(props.meta, true))
+// 切换语言也会重建字段列表，不能用尚未刷新的父级快照覆盖本地保存结果；已移除字段须同步清理状态与定时器。
+watch(() => props.fields.map(field => field.key), keys => {
+  const active = new Set<string>(keys)
+  for (const key of Object.keys(rows)) {
+    if (active.has(key)) continue
+    clearTimeout(inlineToastTimers.get(key as K))
+    inlineToastTimers.delete(key as K)
+    delete rows[key]
+  }
+  syncMeta(props.meta, true)
+})
 onBeforeUnmount(resetRows)
 
 function cancelEdit(key: K) {
   const row = rows[key]
   row.editing = false
   row.draft = ''
-  row.configured = !!props.meta[key]?.configured
 }
 
 function errorMessage(error: unknown, fallback = '') {

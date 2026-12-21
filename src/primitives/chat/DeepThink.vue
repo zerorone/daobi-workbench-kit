@@ -138,7 +138,7 @@ watch(() => props.deepSession?.thinkContent, () => {
 
 .content-inner {
   padding: var(--wb-space-2) 14px;
-  font-size: var(--wb-text-sm);
+  font-size: var(--wb-text-xs);
   line-height: 1.6;
   color: var(--wb-text-secondary);
   max-height: 200px;
