@@ -25,6 +25,11 @@ export * from './primitives/preferences/useFont'
 export { default as ResultItem } from './primitives/command/ResultItem.vue'
 export { default as ResultGroup } from './primitives/command/ResultGroup.vue'
 
+export * from './primitives/credentials/credentialResourceLabels'
+export { default as CredentialResource } from './primitives/credentials/CredentialResource.vue'
+
+export { default as DeepThink, type DeepThinkLabels, type DeepThinkSession } from './primitives/chat/DeepThink.vue'
+export { default as ChatMemoryStep, type ChatMemoryItem, type ChatMemoryStepLabels } from './primitives/chat/ChatMemoryStep.vue'
 export * from './primitives/chat/sessionGrouping'
 export * from './primitives/chat/sessionSidebarBuckets'
 export * from './primitives/chat/sessionSidebarSourceFilter'

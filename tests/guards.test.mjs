@@ -280,8 +280,11 @@ function computedToken(tokens, name) {
   return result
 }
 
-test('命令与聊天组件只使用原生作用域样式，令牌在两种皮肤的明暗模式下均可解析', () => {
-  const files = ['command/ResultItem', 'command/ResultGroup', 'chat/SandboxCommandProgress', 'chat/MessageTimestamp']
+test('命令、凭证与聊天组件只使用原生作用域样式，令牌在两种皮肤的明暗模式下均可解析', () => {
+  const files = [
+    'command/ResultItem', 'command/ResultGroup', 'chat/SandboxCommandProgress', 'chat/MessageTimestamp',
+    'credentials/CredentialResource', 'chat/DeepThink', 'chat/ChatMemoryStep',
+  ]
   const tokens = ['edu', 'sales'].flatMap(skin => ['light', 'dark'].map(mode => skinTokens(skin, mode)))
   for (const file of files) {
     const filename = join(SRC_ROOT, 'primitives', file + '.vue')
@@ -299,6 +302,9 @@ test('命令与聊天组件只使用原生作用域样式，令牌在两种皮�
       for (const theme of tokens) assert.ok(computedToken(theme, key).trim(), file + ' ' + key)
     }
     assert.doesNotMatch(source, /\$t\(|vue-i18n|@daobi\/workbench-kit/, file)
+    for (const [icon] of source.matchAll(/<TIcon\b[^>]*>/g)) {
+      assert.match(icon, /:load-default-icons="false"/, file)
+    }
   }
 })
 
@@ -401,6 +407,8 @@ test('两种皮肤的明暗模式保留恒亮头像字色和共享控件语义�
         ['color-warning', '#ed7b2f', '#cf6e2d'],
         ['color-danger-1', '#fdecee', '#472324'],
         ['color-danger-2', '#f9d7d9', '#5e2a2d'],
+        ['color-success-1', '#e8f8f2', '#193a2a'],
+        ['color-success-2', '#bcebdc', '#1a4230'],
         ['color-faq', '#0052d9', '#0052d9'],
       ]) {
         assert.equal(computedToken(tokens, '--wb-' + token), mode === 'light' ? light : dark, [skin, mode, token].join('/'))

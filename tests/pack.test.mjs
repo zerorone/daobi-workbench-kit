@@ -48,9 +48,11 @@ test('打包验收接受具有完整导出和正确源码提交的测试归档',
   assert.doesNotThrow(() => verifyPackContents(tarFixture(t), identity))
 })
 
-test('时间戳组件的公开声明不要求消费方开启 TypeScript 扩展名导入', () => {
-  const declaration = new URL('../dist/primitives/chat/MessageTimestamp.d.vue.ts', import.meta.url)
-  assert.doesNotMatch(readFileSync(declaration, 'utf8'), /['"]\.{1,2}\/[^'"]+\.ts['"]/)
+test('凭证和聊天组件的公开声明不要求消费方开启 TypeScript 扩展名导入', () => {
+  for (const file of ['chat/MessageTimestamp', 'credentials/CredentialResource', 'chat/DeepThink', 'chat/ChatMemoryStep']) {
+    const declaration = new URL('../dist/primitives/' + file + '.d.vue.ts', import.meta.url)
+    assert.doesNotMatch(readFileSync(declaration, 'utf8'), /['"]\.{1,2}\/[^'"]+\.ts['"]/, file)
+  }
 })
 
 test('打包验收拒绝混入没有源码的历史声明', t => {
@@ -127,6 +129,10 @@ for (const declaration of [
   'preferences/useFont.d.ts',
   'command/ResultItem.d.vue.ts',
   'command/ResultGroup.d.vue.ts',
+  'credentials/CredentialResource.d.vue.ts',
+  'credentials/credentialResourceLabels.d.ts',
+  'chat/DeepThink.d.vue.ts',
+  'chat/ChatMemoryStep.d.vue.ts',
   'chat/sessionGrouping.d.ts',
   'chat/sessionSidebarBuckets.d.ts',
   'chat/sessionSidebarSourceFilter.d.ts',
