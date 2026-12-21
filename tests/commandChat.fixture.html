@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-wb-skin="edu" theme-mode="light">
+<head><meta charset="utf-8"><title>Command and chat</title></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="t-icon-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor"/><path d="m15 15 6 6" stroke="currentColor"/></symbol>
+</svg>
+<div id="app"></div>
+<script type="module">
+import { computed, createApp, h, provide, ref } from 'vue'
+import {
+  MESSAGE_TIMESTAMP_LABELS, MessageTimestamp, ResultGroup, ResultItem, SandboxCommandProgress,
+} from '../dist/index.js'
+import '../dist/theme/base.css'
+import '../dist/theme/skins/edu.css'
+import '../dist/style.css'
+
+const events = []
+const visible = ref(true)
+const progress = ref(null)
+const localized = ref(false)
+window.commandChat = {
+  events,
+  start() {
+    progress.value = { command: 'npm test', started_at: new Date(Date.now() - 59000).toISOString(), done: false, output: '' }
+  },
+  finish() { Object.assign(progress.value, { done: true, output: 'OK' }) },
+  localize() { localized.value = true },
+}
+createApp({
+  setup() {
+    provide(MESSAGE_TIMESTAMP_LABELS, computed(() => ({
+      formatToday: time => time,
+      formatYesterday: time => 'Yesterday ' + time,
+      formatThisYear: (month, day, time) => [month, day, time].join('/'),
+      formatOtherYear: localized.value
+        ? (year, month, day, time) => [day, month, year, time].join('/')
+        : (year, month, day, time) => [year, month, day, time].join('/'),
+    })))
+    const results = () => h(ResultGroup, {
+      label: 'Recent', count: 1, action: 'Clear',
+      onAction() { events.push('action'); visible.value = false },
+    }, () => visible.value ? h(ResultItem, {
+      index: 4, iconName: 'search', title: 'Notes', shortcut: '5',
+      onHover: index => events.push(['hover', index]),
+      onPrimary: () => events.push('primary'),
+    }) : null)
+    return () => [
+      results(),
+      h(MessageTimestamp, { value: '2020-01-02T03:04:05' }),
+      progress.value && h(SandboxCommandProgress, { progress: progress.value, runningAriaLabel: 'Executing' }),
+    ]
+  },
+}).mount('#app')
+</script>
+</body>
+</html>

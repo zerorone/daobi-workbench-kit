@@ -280,6 +280,28 @@ function computedToken(tokens, name) {
   return result
 }
 
+test('命令与聊天组件只使用原生作用域样式，令牌在两种皮肤的明暗模式下均可解析', () => {
+  const files = ['command/ResultItem', 'command/ResultGroup', 'chat/SandboxCommandProgress', 'chat/MessageTimestamp']
+  const tokens = ['edu', 'sales'].flatMap(skin => ['light', 'dark'].map(mode => skinTokens(skin, mode)))
+  for (const file of files) {
+    const filename = join(SRC_ROOT, 'primitives', file + '.vue')
+    const source = readFileSync(filename, 'utf8')
+    const { descriptor, errors } = parse(source, { filename })
+    assert.deepEqual(errors, [], file)
+    assert.equal(descriptor.styles.length, 1, file)
+    const [style] = descriptor.styles
+    assert.equal(style.scoped, true, file)
+    assert.equal(style.lang, undefined, file)
+    assert.doesNotMatch(style.content, /@import|var\(\s*--(?!wb-)/, file)
+    const refs = [...style.content.matchAll(/var\(\s*(--wb-[\w-]+)/g)]
+    assert.ok(refs.length, file)
+    for (const [, key] of refs) {
+      for (const theme of tokens) assert.ok(computedToken(theme, key).trim(), file + ' ' + key)
+    }
+    assert.doesNotMatch(source, /\$t\(|vue-i18n|@daobi\/workbench-kit/, file)
+  }
+})
+
 test('共享 Less 和 CSS 的每个令牌在两种皮肤的明暗模式下都能完整解析', t => {
   const files = walk(join(SRC_ROOT, 'styles')).filter(file => /\.(less|css)$/.test(file))
   assert.equal(files.filter(file => file.endsWith('.less')).length, 17)

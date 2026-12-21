@@ -22,6 +22,9 @@ export * from './primitives/preferences/preferenceStorage'
 export * from './primitives/preferences/useTheme'
 export * from './primitives/preferences/useFont'
 
+export { default as ResultItem } from './primitives/command/ResultItem.vue'
+export { default as ResultGroup } from './primitives/command/ResultGroup.vue'
+
 export * from './primitives/chat/sessionGrouping'
 export * from './primitives/chat/sessionSidebarBuckets'
 export * from './primitives/chat/sessionSidebarSourceFilter'
@@ -43,6 +46,12 @@ export * from './primitives/chat/knowledgeTrace'
 export * from './primitives/chat/rag-pipeline-history'
 export * from './primitives/chat/rag-pipeline-state'
 export * from './primitives/chat/messageTimestamp'
+export * from './primitives/chat/messageTimestampLabels'
+export { default as MessageTimestamp } from './primitives/chat/MessageTimestamp.vue'
+export {
+  default as SandboxCommandProgress,
+  type SandboxCommandProgressState,
+} from './primitives/chat/SandboxCommandProgress.vue'
 export * from './primitives/chat/reasoningEffort'
 export * from './primitives/chat/ptyEchoPredictor'
 
