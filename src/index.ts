@@ -30,6 +30,22 @@ export { default as CredentialResource } from './primitives/credentials/Credenti
 
 export { default as DeepThink, type DeepThinkLabels, type DeepThinkSession } from './primitives/chat/DeepThink.vue'
 export { default as ChatMemoryStep, type ChatMemoryItem, type ChatMemoryStepLabels } from './primitives/chat/ChatMemoryStep.vue'
+export {
+  default as CommandOutputView,
+  type CommandOutputViewLabels,
+} from './primitives/chat/CommandOutputView.vue'
+export {
+  default as ResultTable,
+  type ResultTableLabels,
+} from './primitives/chat/ResultTable.vue'
+export * from './primitives/chat/shellExecResult'
+export * from './primitives/chat/skillToolDisplay'
+export * from './primitives/chat/mcpDiscovery'
+export * from './primitives/chat/retrievalQuery'
+export * from './primitives/chat/attachmentParsingCounts'
+export * from './primitives/chat/citationChunkCache'
+export * from './primitives/chat/useChatReferencesDrawer'
+export * from './primitives/chat/useCitationPopover'
 export * from './primitives/chat/sessionGrouping'
 export * from './primitives/chat/sessionSidebarBuckets'
 export * from './primitives/chat/sessionSidebarSourceFilter'
@@ -64,6 +80,7 @@ export * from './primitives/markdown/markdownEditing'
 export * from './primitives/markdown/markdownTableNormalize'
 export * from './primitives/media/htmlPreview'
 
+export * from './primitives/utils/records'
 export * from './primitives/utils/apiPlaygroundSSE'
 export * from './primitives/utils/resourceSorting'
 export * from './primitives/utils/wikiLineDiff'
@@ -87,6 +104,11 @@ export { default as FaveToggle } from './primitives/cards/FaveToggle.vue'
 export { default as FileCollectionShell } from './primitives/cards/FileCollectionShell.vue'
 export { default as FileViewToggle, type FileViewMode } from './primitives/cards/FileViewToggle.vue'
 export { default as MasonryCardWall } from './primitives/cards/MasonryCardWall.vue'
+export * from './primitives/cards/resourceSortLabels'
+export { default as ResourceSortControl } from './primitives/cards/ResourceSortControl.vue'
+export * from './primitives/cards/groupOrder'
+export { useGroupDrag } from './primitives/cards/useGroupDrag'
+export { default as GroupDragHandle } from './primitives/cards/GroupDragHandle.vue'
 export { useFaveBurst, type FaveBurstRun } from './primitives/motion/useFaveBurst'
 
 export {

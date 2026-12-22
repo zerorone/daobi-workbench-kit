@@ -48,8 +48,11 @@ test('打包验收接受具有完整导出和正确源码提交的测试归档',
   assert.doesNotThrow(() => verifyPackContents(tarFixture(t), identity))
 })
 
-test('凭证和聊天组件的公开声明不要求消费方开启 TypeScript 扩展名导入', () => {
-  for (const file of ['chat/MessageTimestamp', 'credentials/CredentialResource', 'chat/DeepThink', 'chat/ChatMemoryStep']) {
+test('凭证、卡片和聊天组件的公开声明不要求消费方开启 TypeScript 扩展名导入', () => {
+  for (const file of [
+    'chat/MessageTimestamp', 'credentials/CredentialResource', 'chat/DeepThink', 'chat/ChatMemoryStep',
+    'cards/ResourceSortControl', 'cards/GroupDragHandle', 'chat/CommandOutputView', 'chat/ResultTable',
+  ]) {
     const declaration = new URL('../dist/primitives/' + file + '.d.vue.ts', import.meta.url)
     assert.doesNotMatch(readFileSync(declaration, 'utf8'), /['"]\.{1,2}\/[^'"]+\.ts['"]/, file)
   }
@@ -178,6 +181,22 @@ for (const declaration of [
   'cards/FaveToggle.d.vue.ts',
   'cards/FileViewToggle.d.vue.ts',
   'cards/MasonryCardWall.d.vue.ts',
+  'cards/ResourceSortControl.d.vue.ts',
+  'cards/resourceSortLabels.d.ts',
+  'cards/GroupDragHandle.d.vue.ts',
+  'cards/useGroupDrag.d.ts',
+  'cards/groupOrder.d.ts',
+  'utils/records.d.ts',
+  'chat/shellExecResult.d.ts',
+  'chat/skillToolDisplay.d.ts',
+  'chat/mcpDiscovery.d.ts',
+  'chat/retrievalQuery.d.ts',
+  'chat/attachmentParsingCounts.d.ts',
+  'chat/citationChunkCache.d.ts',
+  'chat/useChatReferencesDrawer.d.ts',
+  'chat/useCitationPopover.d.ts',
+  'chat/CommandOutputView.d.vue.ts',
+  'chat/ResultTable.d.vue.ts',
 ]) {
   const path = `dist/primitives/${declaration}`
   test(`打包验收拒绝缺少 ${declaration} 的归档`, (t) => {

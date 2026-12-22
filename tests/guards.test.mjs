@@ -293,6 +293,7 @@ test('命令、凭证与聊天组件只使用原生作用域样式，令牌在�
   const files = [
     'command/ResultItem', 'command/ResultGroup', 'chat/SandboxCommandProgress', 'chat/MessageTimestamp',
     'credentials/CredentialResource', 'chat/DeepThink', 'chat/ChatMemoryStep',
+    'cards/ResourceSortControl', 'cards/GroupDragHandle', 'chat/CommandOutputView', 'chat/ResultTable',
   ]
   const tokens = ['edu', 'sales'].flatMap(skin => ['light', 'dark'].map(mode => skinTokens(skin, mode)))
   for (const file of files) {

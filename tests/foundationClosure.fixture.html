@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-wb-skin="edu" theme-mode="light">
+<head>
+  <meta charset="utf-8">
+  <title>Foundation closure primitives</title>
+  <style>
+    #app { display: grid; gap: 24px; padding: 20px; }
+  </style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="t-icon-filter-sort" viewBox="0 0 16 16"><path d="M2 4h12M4 8h8M6 12h4" fill="none" stroke="currentColor" /></symbol>
+  <symbol id="t-icon-chevron-down" viewBox="0 0 16 16"><path d="M2 5l6 6 6-6" fill="none" stroke="currentColor" /></symbol>
+  <symbol id="t-icon-check" viewBox="0 0 16 16"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" /></symbol>
+</svg>
+<div id="app"></div>
+<script type="module">
+import { createApp, h, ref } from 'vue'
+import 'tdesign-vue-next/dist/tdesign.css'
+import '../dist/theme/base.css'
+import '../dist/theme/skins/edu.css'
+import '../dist/theme/skins/sales.css'
+import '../dist/theme/tdesign.css'
+import '../dist/style.css'
+import {
+  ResourceSortControl,
+  GroupDragHandle,
+  CommandOutputView,
+  ResultTable,
+  buildShellExecView,
+} from '../dist/index.js'
+
+const params = new URLSearchParams(location.search)
+document.documentElement.dataset.wbSkin = params.get('skin') ?? 'edu'
+document.documentElement.setAttribute('theme-mode', params.get('mode') ?? 'light')
+
+const sortValue = ref('updated_desc')
+const dragMoves = []
+const shellView = ref(buildShellExecView({
+  command: 'echo hello',
+  work_dir: '/workspace',
+  exit_code: 2,
+  duration_ms: 1500,
+  killed: true,
+  truncated: true,
+  stdout: 'hello',
+  stderr: 'boom',
+}, null))
+const tableRows = ref([
+  { id: 1, name: 'Alpha', extra: { ok: true }, missing: null },
+])
+
+window.fixture = { sortValue, dragMoves, shellView, tableRows }
+
+createApp({
+  setup() {
+    return () => [
+      h(ResourceSortControl, {
+        modelValue: sortValue.value,
+        'onUpdate:modelValue': val => { sortValue.value = val },
+        labels: {
+          title: 'Sort',
+          updatedTime: { label: 'Updated', description: 'By update time' },
+          createdTime: { label: 'Created', description: 'By create time' },
+          name: { label: 'Name', description: 'Alphabetical' },
+          options: {
+            recentlyUpdated: 'Newest', earliestUpdated: 'Oldest',
+            recentlyCreated: 'Latest', earliestCreated: 'Earliest',
+            nameAscending: 'A-Z', nameDescending: 'Z-A',
+          },
+        },
+      }),
+      h(GroupDragHandle, {
+        label: 'Reorder group',
+        title: 'Drag or press Alt+Up/Down',
+        onMove: dir => dragMoves.push(dir),
+      }),
+      h(CommandOutputView, {
+        view: shellView.value,
+        labels: {
+          workDir: 'Dir',
+          exitCode: 'Exit',
+          killed: 'Timed out',
+          truncated: 'Truncated',
+          binarySuppressed: 'Binary omitted',
+          stdout: 'Stdout',
+          stderr: 'Stderr',
+          emptyOutput: 'No output',
+        },
+      }),
+      h(ResultTable, {
+        columns: ['id', 'name', 'extra', 'missing'],
+        rows: tableRows.value,
+        labels: { empty: 'No records', nullValue: 'NULL' },
+      }),
+    ]
+  },
+}).mount('#app')
+</script>
+</body>
+</html>

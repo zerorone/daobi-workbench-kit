@@ -2,8 +2,13 @@ import {
   EmptyState, MaterialUploader, MediaImage, createFrontendUpdateController, sharedMediaPool,
   ResultItem, ResultGroup, SandboxCommandProgress, MessageTimestamp, MESSAGE_TIMESTAMP_LABELS,
   CredentialResource, CREDENTIAL_RESOURCE_LABELS, DeepThink, ChatMemoryStep,
+  ResourceSortControl, GroupDragHandle, CommandOutputView, ResultTable,
+  useGroupDrag, provideChatReferencesDrawer, useCitationPopover,
+  buildShellExecView, parseMcpDiscovery, getQueryText, resolveAttachmentParsingCounts,
   type CredentialFieldDef, type CredentialResourceApi, type CredentialResourceLabels, type CredentialResourceNotification,
   type DeepThinkSession, type DeepThinkLabels, type ChatMemoryItem, type ChatMemoryStepLabels,
+  type ResourceSortControlLabels, type CommandOutputViewLabels, type ResultTableLabels,
+  type ChatReferenceItem, type ChatReferenceHighlightTarget, type ShellExecView,
   type SandboxCommandProgressState, type MessageTimestampFormatter, type MessageTimestampLabels,
   type MaterialUploaderExpose, type ReadMediaResource, type RetainMediaUrlOptions,
 } from '@daobi/workbench-kit'
@@ -108,3 +113,67 @@ const memory: MemoryProps = {
 memory.onForget?.(memories[0])
 // @ts-expect-error 记忆文案必须由宿主提供。
 const missingMemoryLabels: MemoryProps = { memories }
+
+const sortLabels: ResourceSortControlLabels = {
+  title: 'Sort',
+  updatedTime: { label: 'Updated', description: 'By update time' },
+  createdTime: { label: 'Created', description: 'By create time' },
+  name: { label: 'Name', description: 'Alphabetical' },
+  options: {
+    recentlyUpdated: 'Newest', earliestUpdated: 'Oldest',
+    recentlyCreated: 'Latest', earliestCreated: 'Earliest',
+    nameAscending: 'A-Z', nameDescending: 'Z-A',
+  },
+}
+type SortProps = InstanceType<typeof ResourceSortControl>['$props']
+const sortControl: SortProps = { modelValue: 'updated_desc', labels: sortLabels }
+// @ts-expect-error 排序组件文案必须由宿主提供。
+const missingSortLabels: SortProps = { modelValue: 'updated_desc' }
+
+type DragHandleProps = InstanceType<typeof GroupDragHandle>['$props']
+const dragHandle: DragHandleProps = { label: 'Drag', title: 'Drag or press Alt+Up/Down' }
+// @ts-expect-error 拖拽手柄提示文案必须由宿主提供。
+const missingDragTitle: DragHandleProps = { label: 'Drag' }
+
+const dragController = useGroupDrag(() => true, (src, dst, pos) => {
+  const _check: [string, string, 'before' | 'after'] = [src, dst, pos]
+  return _check
+})
+dragController.resetDrag()
+
+const shellView: ShellExecView = buildShellExecView({ command: 'ls', exit_code: 0, duration_ms: 0 }, {})
+const cmdLabels: CommandOutputViewLabels = {
+  workDir: 'Dir', exitCode: 'Exit', killed: 'Timed out', truncated: 'Truncated',
+  binarySuppressed: 'Binary omitted', stdout: 'Stdout', stderr: 'Stderr', emptyOutput: 'Empty',
+}
+type CommandProps = InstanceType<typeof CommandOutputView>['$props']
+const cmdView: CommandProps = { view: shellView, labels: cmdLabels }
+// @ts-expect-error 命令视图文案必须由宿主提供。
+const missingCmdLabels: CommandProps = { view: shellView }
+
+const tableLabels: ResultTableLabels = { empty: 'No rows', nullValue: 'NULL' }
+type TableProps = InstanceType<typeof ResultTable>['$props']
+const tableView: TableProps = { columns: ['id'], rows: [{ id: 1 }], labels: tableLabels }
+// @ts-expect-error 结果表文案必须由宿主提供。
+const missingTableLabels: TableProps = { columns: ['id'], rows: [] }
+
+const drawerRef: ChatReferenceItem = { id: 'c1', chunk_ids: ['c1'], metadata: { url: 'https://example.com' } }
+const highlight: ChatReferenceHighlightTarget = {
+  url: 'https://example.com', chunkId: 'c1', documentTitle: 'Doc', knowledgeBaseId: 'kb1', key: 'k1',
+}
+const drawer = provideChatReferencesDrawer()
+drawer.open({ references: [drawerRef], highlight, messageId: 'm1', sourceKey: 's1' })
+const popoverRoot = ref<HTMLElement | null>(null)
+useCitationPopover(popoverRoot, {
+  mode: 'chat',
+  getKnowledgeReferences: () => [drawerRef],
+  isInlineReference: item => item.knowledge_base_type === 'rule',
+  getCacheScope: () => 'scope',
+  fetchChunk: async () => ({ data: { content: 'chunk' } }),
+  loadError: () => 'Error',
+})
+
+parseMcpDiscovery('{"mode":"list_tools"}', { total: 1 })
+getQueryText({ query: 'abc' })
+resolveAttachmentParsingCounts({ tool_data: { parsed_count: 1, skipped_count: 0 } })
+
