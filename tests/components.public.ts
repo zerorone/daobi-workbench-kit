@@ -176,4 +176,3 @@ useCitationPopover(popoverRoot, {
 parseMcpDiscovery('{"mode":"list_tools"}', { total: 1 })
 getQueryText({ query: 'abc' })
 resolveAttachmentParsingCounts({ tool_data: { parsed_count: 1, skipped_count: 0 } })
-
