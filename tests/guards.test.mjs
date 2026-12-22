@@ -135,13 +135,22 @@ test('依赖白名单：src 禁止 @/ 别名，外部 import 必须在 peerDepen
   }
 })
 
-test('模板守卫：Vue SFC 禁止隐式使用全局 TDesign 图标和加载组件', () => {
+function assertNoImplicitTDesignTags(rel, text) {
+  assert.doesNotMatch(text, /<t-[a-z]/i, `${rel} 不得隐式使用全局 TDesign 组件，请显式导入或改用 slot`)
+}
+
+test('模板守卫：Vue SFC 禁止隐式使用任何全局 TDesign 标签', () => {
   const vueFiles = walk(SRC_ROOT).filter((f) => f.endsWith('.vue'))
   for (const file of vueFiles) {
     const rel = relative(ROOT, file)
     const text = readFileSync(file, 'utf8')
-    assert.doesNotMatch(text, /<t-(?:icon|loading)\b/i, `${rel} 不得隐式使用全局 TDesign 组件，请显式导入或改用 slot`)
+    assertNoImplicitTDesignTags(rel, text)
   }
+  // 反例自检：除 icon/loading 外，任意隐式 <t-*> 全局标签均须拦截，显式 PascalCase 导入放行。
+  for (const bad of ['<t-icon name="check" />', '<t-loading />', '<t-button>OK</t-button>', '<t-popup />']) {
+    assert.throws(() => assertNoImplicitTDesignTags('src/example.vue', bad), /不得隐式使用全局 TDesign 组件/)
+  }
+  assertNoImplicitTDesignTags('src/example.vue', '<TPopup><TIcon :load-default-icons="false" /></TPopup>')
 })
 
 const heavyFontWeight = /font-weight\s*:\s*(?:[7-9]\d{2}|1000|bold(?:er)?)\b/i
