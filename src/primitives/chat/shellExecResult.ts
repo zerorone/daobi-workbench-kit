@@ -38,9 +38,8 @@ function extractFencedSection(output: string, heading: string): string {
   const headingMatch = output.match(new RegExp(`##\\s+${heading}\\b[\\s\\S]*?\`\`\``, 'i'))
   if (!headingMatch) return ''
   const afterOpenFence = output.slice(output.indexOf(headingMatch[0]) + headingMatch[0].length)
-  const start = afterOpenFence.startsWith('\n') ? 1 : 0
-  const end = afterOpenFence.indexOf('```', start)
-  const body = end >= 0 ? afterOpenFence.slice(start, end) : afterOpenFence.slice(start)
+  const end = afterOpenFence.indexOf('```')
+  const body = end >= 0 ? afterOpenFence.slice(0, end) : afterOpenFence
   return body.replace(/^\n/, '').replace(/\n$/, '')
 }
 
@@ -65,9 +64,9 @@ function skillScriptCommand(
 ): string {
   const skill = asString(data.skill_name) || asString(args.skill_name)
   const script = asString(data.script_path) || asString(args.script_path)
-  if (!skill && !script) return ''
   const path = [skill, script].filter(Boolean).join('/')
-  const extra = data.args ?? args.args
+  if (!path) return ''
+  const extra = Array.isArray(data.args) ? data.args : args.args
   if (Array.isArray(extra) && extra.length) {
     return [path, ...extra.map(item => asString(item))].join(' ')
   }

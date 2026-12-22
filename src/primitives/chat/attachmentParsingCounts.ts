@@ -9,8 +9,8 @@ export type AttachmentParsingCounts = {
 }
 
 function matchCount(output: string, zhPattern: RegExp, enPattern: RegExp): number {
-  const matched = output.match(zhPattern)?.[1] ?? output.match(enPattern)?.[1]
-  return Number(matched ?? 0) || 0
+  const matched = output.match(zhPattern) || output.match(enPattern)
+  return matched ? Number(matched[1]) : 0
 }
 
 function parseAttachmentOutput(output?: string): AttachmentParsingCounts {

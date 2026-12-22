@@ -42,7 +42,7 @@ type PopoverRuntime = {
   popupSelector: string
   hoverTimer: number | null
   closeTimer: number | null
-  requestVersion: number
+  activeRequest: symbol | null
   boundRoot: HTMLElement | null
   disposed: boolean
 }
@@ -92,7 +92,7 @@ function clearOptionalTimer(timer: number | null): null {
 function resolveElementChunkId(el: HTMLElement, options: CitationPopoverOptions): string {
   const raw = readAttr(el, 'data-chunk-id')
   const meta = { doc: readAttr(el, 'data-doc'), kbId: readAttr(el, 'data-kb-id') }
-  return resolveCitationChunkId(raw, meta, options.getKnowledgeReferences?.()) || raw
+  return resolveCitationChunkId(raw, meta, options.getKnowledgeReferences?.())
 }
 
 function findInlineReference(chunkId: string, options: CitationPopoverOptions): ChatReferenceItem | undefined {
@@ -131,7 +131,7 @@ function tryOpenCitationDrawer(
 }
 
 function resetRuntime(rt: PopoverRuntime) {
-  rt.requestVersion++
+  rt.activeRequest = null
   rt.hoverTimer = clearOptionalTimer(rt.hoverTimer)
   rt.closeTimer = clearOptionalTimer(rt.closeTimer)
   rt.float.value.visible = false
@@ -139,7 +139,7 @@ function resetRuntime(rt: PopoverRuntime) {
 }
 
 function openWebCitation(rt: PopoverRuntime, el: HTMLElement) {
-  rt.requestVersion++
+  rt.activeRequest = null
   const state = rt.float.value
   state.type = 'web'
   state.url = readAttr(el, 'data-url')
@@ -147,6 +147,11 @@ function openWebCitation(rt: PopoverRuntime, el: HTMLElement) {
   applyKbContent(state, '')
   state.visible = true
   applyFloatPosition(state, el)
+}
+
+function closestMatch(node: unknown, selector: string): HTMLElement | null {
+  const el = node as Partial<HTMLElement> | null | undefined
+  return typeof el?.closest === 'function' ? el.closest(selector) as HTMLElement | null : null
 }
 
 function resolveImmediateKbResult(
@@ -160,14 +165,15 @@ function resolveImmediateKbResult(
     const content = String(inlineRef.content || '').trim()
     return { content, error: resolveNotFoundError(content, options) }
   }
-  return getCitationChunkCache(scope, chunkId) ?? null
+  return getCitationChunkCache(scope, chunkId) || null
 }
 
 async function openKbCitation(rt: PopoverRuntime, el: HTMLElement) {
   // 嵌入态悬停沿用原始 chunkId 读取，点击打开抽屉高亮时仍走别名解析。
   const chunkId = rt.isChat ? resolveElementChunkId(el, rt.options) : readAttr(el, 'data-chunk-id')
   if (!chunkId) return
-  const version = ++rt.requestVersion
+  const token = Symbol()
+  rt.activeRequest = token
   const state = rt.float.value
   state.type = 'kb'
   state.title = readAttr(el, 'data-doc')
@@ -178,7 +184,7 @@ async function openKbCitation(rt: PopoverRuntime, el: HTMLElement) {
   const scope = rt.options.getCacheScope()
   const immediate = resolveImmediateKbResult(chunkId, scope, rt.options)
   if (immediate) {
-    applyKbContent(state, immediate.content, immediate.error || '')
+    applyKbContent(state, immediate.content, immediate.error)
     return
   }
 
@@ -187,9 +193,9 @@ async function openKbCitation(rt: PopoverRuntime, el: HTMLElement) {
   state.content = ''
   const result = await fetchChunkResult(chunkId, rt.options)
   // 悬停切换、根节点替换或访问范围变化后丢弃迟到响应。
-  if (rt.disposed || version !== rt.requestVersion || scope !== rt.options.getCacheScope()) return
+  if (rt.disposed || rt.activeRequest !== token || scope !== rt.options.getCacheScope()) return
   setCitationChunkCache(scope, chunkId, result)
-  applyKbContent(state, result.content, result.error || '')
+  applyKbContent(state, result.content, result.error)
 }
 
 function scheduleRuntimeClose(rt: PopoverRuntime) {
@@ -202,9 +208,8 @@ function scheduleRuntimeClose(rt: PopoverRuntime) {
 }
 
 function handleHoverOver(rt: PopoverRuntime, e: Event) {
-  const target = e.target as HTMLElement
-  const kbEl = target.closest?.('.citation-kb') as HTMLElement | null
-  const webEl = target.closest?.('.citation-web') as HTMLElement | null
+  const kbEl = closestMatch(e.target, '.citation-kb')
+  const webEl = closestMatch(e.target, '.citation-web')
   if (!kbEl && !webEl) return
   rt.closeTimer = clearOptionalTimer(rt.closeTimer)
   rt.hoverTimer = clearOptionalTimer(rt.hoverTimer)
@@ -216,8 +221,7 @@ function handleHoverOver(rt: PopoverRuntime, e: Event) {
 }
 
 function handleHoverOut(rt: PopoverRuntime, e: Event) {
-  const related = (e as MouseEvent).relatedTarget as HTMLElement | null
-  if (related?.closest?.(`.citation-kb, .citation-web, ${rt.popupSelector}`)) return
+  if (closestMatch((e as MouseEvent).relatedTarget, `.citation-kb, .citation-web, ${rt.popupSelector}`)) return
   rt.hoverTimer = clearOptionalTimer(rt.hoverTimer)
   scheduleRuntimeClose(rt)
 }
@@ -238,12 +242,11 @@ function handleKbClick(rt: PopoverRuntime, e: Event, kbEl: HTMLElement) {
 }
 
 function dispatchCitationClick(rt: PopoverRuntime, e: Event) {
-  const target = e.target as HTMLElement
-  const webEl = target.closest?.('.citation-web') as HTMLElement | null
+  const webEl = closestMatch(e.target, '.citation-web')
   if (webEl) return handleWebClick(rt, e, webEl)
-  const kbEl = target.closest?.('.citation-kb') as HTMLElement | null
+  const kbEl = closestMatch(e.target, '.citation-kb')
   if (kbEl) return handleKbClick(rt, e, kbEl)
-  if (!rt.isChat && target.closest?.('.citation-wiki')) {
+  if (!rt.isChat && closestMatch(e.target, '.citation-wiki')) {
     e.preventDefault()
     e.stopPropagation()
   }
@@ -287,7 +290,7 @@ export function useCitationPopover(rootRef: Ref<HTMLElement | null>, options: Ci
     popupSelector: `.${options.mode}-citation-float`,
     hoverTimer: null,
     closeTimer: null,
-    requestVersion: 0,
+    activeRequest: null,
     boundRoot: null,
     disposed: false,
   }

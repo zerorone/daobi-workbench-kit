@@ -20,7 +20,7 @@ function collectQueryStrings(value: unknown): string[] {
   if (typeof value === 'string') {
     const trimmed = value.trim()
     if (!trimmed) return []
-    return parseJsonStringArray(trimmed) ?? [trimmed]
+    return parseJsonStringArray(trimmed) || [trimmed]
   }
   if (Array.isArray(value)) {
     return value.filter((q): q is string => typeof q === 'string' && Boolean(q.trim()))

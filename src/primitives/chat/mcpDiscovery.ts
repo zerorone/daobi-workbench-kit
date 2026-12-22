@@ -36,8 +36,7 @@ function discoveryOverlay(data?: unknown): Record<string, unknown> {
  * 此处只合并白名单目录字段，避免事件外壳覆盖或污染目录内容。
  */
 export function parseMcpDiscovery(output?: string, data?: unknown): Record<string, unknown> {
-  const parsed = typeof output === 'string' ? parseRecord(output) : {}
-  return { ...parsed, ...discoveryOverlay(data) }
+  return { ...parseRecord(output), ...discoveryOverlay(data) }
 }
 
 export function mcpDescriptionLead(text: string): string {

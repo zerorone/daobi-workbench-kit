@@ -56,7 +56,7 @@ export function provideChatReferencesDrawer(): ChatReferencesDrawerContext {
 
   const open = (options: ChatReferencesDrawerOpenOptions) => {
     references.value = Array.isArray(options.references) ? options.references : []
-    highlight.value = options.highlight ?? null
+    highlight.value = options.highlight || null
     messageId.value = options.messageId || ''
     sourceKey.value = fallbackSourceKey(options)
     visible.value = true

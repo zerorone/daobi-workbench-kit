@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createRenderer, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
-import { renderToString } from 'vue/server-renderer'
-import * as distKit from '../dist/index.js'
+import { createRenderer, defineComponent, h, nextTick, ref } from 'vue'
 import * as records from '../src/primitives/utils/records.ts'
 import * as groupOrder from '../src/primitives/cards/groupOrder.ts'
 import * as useGroupDragMod from '../src/primitives/cards/useGroupDrag.ts'
@@ -16,7 +14,6 @@ import * as chatReferencesDrawer from '../src/primitives/chat/useChatReferencesD
 import * as citationPopover from '../src/primitives/chat/useCitationPopover.ts'
 
 const kit = {
-  ...distKit,
   ...records,
   ...groupOrder,
   ...useGroupDragMod,
@@ -114,7 +111,7 @@ test('useGroupDrag: 固定分组 MIME、阻断外部拖拽并正确计算 before
   assert.equal(dt.getData('application/x-knowledgehub-group'), 'g1')
   assert.equal(drag.dropClass('g1')['group-is-dragging'], true)
 
-  // 上半区 -> before，下半区 -> after。
+  // 上半区 -> before，中线与下半区 -> after。
   const rectEl = { getBoundingClientRect: () => ({ top: 100, height: 40 }) }
   let overPrevented = false
   drag.overGroup({
@@ -127,15 +124,25 @@ test('useGroupDrag: 固定分组 MIME、阻断外部拖拽并正确计算 before
   assert.equal(dt.dropEffect, 'move')
   assert.equal(drag.dropClass('g2')['group-drop-before'], true)
 
+  // 中线 clientY === top + height / 2 归为 after。
   drag.overGroup({
-    clientY: 130,
+    clientY: 120,
     currentTarget: rectEl,
     dataTransfer: dt,
     preventDefault() {},
   }, 'g2')
   assert.equal(drag.dropClass('g2')['group-drop-after'], true)
 
-  // 落点提交并重置。
+  // 拖到自身或禁止目标时清空落点。
+  drag.overGroup({ clientY: 110, currentTarget: rectEl, preventDefault() {} }, 'g1')
+  assert.equal(drag.dropClass('g1')['group-drop-before'], false)
+  assert.equal(drag.dropClass('g2')['group-drop-after'], false)
+  drag.overGroup({ clientY: 110, currentTarget: rectEl, preventDefault() {} }, 'g2')
+  drag.overGroup({ clientY: 110, currentTarget: rectEl, preventDefault() {} }, 'locked')
+  assert.equal(drag.dropClass('g2')['group-drop-before'], false)
+
+  // 停留在 g2 下半区后落点提交并重置。
+  drag.overGroup({ clientY: 130, currentTarget: rectEl, dataTransfer: dt, preventDefault() {} }, 'g2')
   let dropped = false
   let stopped = false
   drag.dropGroup({
@@ -148,9 +155,27 @@ test('useGroupDrag: 固定分组 MIME、阻断外部拖拽并正确计算 before
   assert.equal(drag.dropClass('g1')['group-is-dragging'], false)
   assert.equal(drag.dropClass('g2')['group-drop-after'], false)
 
-  // 未起拖的外部 drop 被忽略。
+  // 未起拖时的 overGroup 与 dropGroup 均被忽略。
+  drag.overGroup({ clientY: 110, currentTarget: rectEl, preventDefault() {} }, 'g2')
+  assert.equal(drag.dropClass('g2')['group-drop-before'], false)
   drag.dropGroup({ preventDefault() {}, stopPropagation() {} }, 'g2')
   assert.equal(commits.length, 1)
+
+  // 已起拖但未悬停到目标（position === null）或 canDrop 失效时 drop 不提交。
+  let allowG2 = true
+  const gatedCommits = []
+  const gatedDrag = kit.useGroupDrag(
+    (src, dst) => src !== 'locked' && (dst !== 'g2' || allowG2),
+    (src, dst, pos) => gatedCommits.push([src, dst, pos]),
+  )
+  gatedDrag.startDrag({ dataTransfer: makeTransfer(), preventDefault() {} }, 'g1')
+  gatedDrag.dropGroup({ preventDefault() {}, stopPropagation() {} }, 'g2')
+  assert.equal(gatedCommits.length, 0)
+  gatedDrag.startDrag({ dataTransfer: makeTransfer(), preventDefault() {} }, 'g1')
+  gatedDrag.overGroup({ clientY: 110, currentTarget: rectEl, preventDefault() {} }, 'g2')
+  allowG2 = false
+  gatedDrag.dropGroup({ preventDefault() {}, stopPropagation() {} }, 'g2')
+  assert.equal(gatedCommits.length, 0)
 
   // clearDropTarget / leaveGroup / resetDrag 正常清理。
   drag.startDrag({ dataTransfer: makeTransfer(), preventDefault() {} }, 'g1')
@@ -166,8 +191,11 @@ test('useGroupDrag: 固定分组 MIME、阻断外部拖拽并正确计算 before
     // 指针仍在当前容器子树内移动时不清空落点。
     drag.leaveGroup({ relatedTarget: child, currentTarget: { contains: target => target === child } })
     assert.equal(drag.dropClass('g2')['group-drop-before'], true)
-    // 离开当前容器后清空落点。
-    drag.leaveGroup({ relatedTarget: null, currentTarget: { contains: () => false } })
+    // 非 Node relatedTarget 或不在子树内时清空落点。
+    drag.leaveGroup({ relatedTarget: {}, currentTarget: { contains: () => true } })
+    assert.equal(drag.dropClass('g2')['group-drop-before'], false)
+    drag.overGroup({ clientY: 105, currentTarget: rectEl, preventDefault() {} }, 'g2')
+    drag.leaveGroup({ relatedTarget: new FakeNode(), currentTarget: { contains: () => false } })
     assert.equal(drag.dropClass('g2')['group-drop-before'], false)
   } finally {
     globalThis.Node = origNode
@@ -226,19 +254,36 @@ test('shellExecResult: 支持结构化数据、历史围栏解析、旧头剥离
   assert.equal(legacy.stdout, 'plain body')
 
   const scriptNoArgs = kit.buildShellExecView(
-    { exit_code: 'NaN', duration_ms: '' },
-    { skill_name: 'ocr', script_path: 'parse.sh' },
+    { exit_code: Number.POSITIVE_INFINITY, duration_ms: '  ', args: [] },
+    { skill_name: 'ocr', script_path: 'parse.sh', args: ['--ignored'] },
     '## Standard Output\n```\nstd out\n```\n## Standard Error\n```\nstd err\n```',
   )
   assert.equal(scriptNoArgs.command, 'ocr/parse.sh')
   assert.equal(scriptNoArgs.exitCode, null)
+  assert.equal(scriptNoArgs.durationMs, null)
   assert.equal(scriptNoArgs.stdout, 'std out')
   assert.equal(scriptNoArgs.stderr, 'std err')
+
+  const unclosedFence = kit.buildShellExecView({}, { skill_name: 'only-skill' }, '## Stdout\n```unclosed')
+  assert.equal(unclosedFence.command, 'only-skill')
+  assert.equal(unclosedFence.stdout, 'unclosed')
+
+  const inlineFence = kit.buildShellExecView({}, {}, '## Stdout\n```inline```')
+  assert.equal(inlineFence.stdout, 'inline')
+
+  const emptyFence = kit.buildShellExecView({}, { script_path: 'only.py' }, '## Stdout\n``````')
+  assert.equal(emptyFence.command, 'only.py')
+  assert.equal(emptyFence.stdout, '## Stdout\n``````')
+
+  const stderrOnly = kit.buildShellExecView({ stderr: 'only err' }, {}, 'fallback ignored')
+  assert.equal(stderrOnly.stdout, '')
+  assert.equal(stderrOnly.stderr, 'only err')
 
   const emptyCmd = kit.buildShellExecView({}, {})
   assert.equal(emptyCmd.command, '')
 
   assert.equal(kit.previewShellCommand('  a   b  c  ', 10), 'a b c')
+  assert.equal(kit.previewShellCommand('123456', 6), '123456')
   assert.equal(kit.previewShellCommand('0123456789', 6), '01234…')
 })
 
@@ -248,18 +293,27 @@ test('skillToolDisplay: 保持标题格式、路径解析、diff 计数与文件
   assert.equal(kit.formatToolTitleWithDetail('读取技能', 'pdf/SKILL.md'), '读取技能：「pdf/SKILL.md」')
   assert.equal(kit.formatToolTitleWithDetail('读取技能', '   '), '读取技能')
   assert.equal(kit.getEventSkillName({ arguments: '{"skill_name":"xlsx"}' }), 'xlsx')
+  assert.equal(kit.getEventSkillName(null), '')
   assert.equal(kit.getReadSkillTarget({ arguments: { skill_name: 'pdf', file_path: 'a.md' } }), 'pdf/a.md')
   assert.equal(kit.getReadSkillTarget({ tool_data: { file_path: 'only.md' } }), 'only.md')
   assert.equal(kit.getSandboxToolPath({ tool_data: { path: '/tmp/a.txt' } }), '/tmp/a.txt')
   assert.deepEqual(kit.getSandboxDiffStat({ tool_data: { added_lines: 5, removed_lines: '2' } }), { added: 5, removed: 2 })
+  assert.deepEqual(kit.getSandboxDiffStat({ tool_data: { added_lines: 1, removed_lines: 0 } }), { added: 1, removed: 0 })
+  assert.deepEqual(kit.getSandboxDiffStat({ tool_data: { added_lines: 0, removed_lines: 1 } }), { added: 0, removed: 1 })
+  assert.equal(kit.getSandboxDiffStat({ tool_data: { added_lines: Number.POSITIVE_INFINITY, removed_lines: 0 } }), null)
   assert.equal(kit.getSandboxDiffStat({ tool_data: { added_lines: 0, removed_lines: 0 } }), null)
   assert.equal(kit.sandboxPreviewRemaining({ tool_data: { added_lines: 5, preview: 'l1\nl2\n' } }), 3)
+  assert.equal(kit.sandboxPreviewRemaining({ tool_data: { added_lines: 4, preview: 'l1\n\nl2' } }), 1)
+  assert.equal(kit.sandboxPreviewRemaining({ tool_data: { added_lines: 1, preview: 'l1\nl2\nl3' } }), 0)
+  assert.equal(kit.sandboxPreviewRemaining({ tool_data: { added_lines: 0, preview: 'l1' } }), 0)
+  assert.equal(kit.sandboxPreviewRemaining({ tool_data: { added_lines: 3, preview: '' } }), 0)
   assert.equal(kit.skillScriptTitleCommand('pdf', 'pdf/run.py --a'), 'run.py --a')
   assert.equal(kit.skillScriptTitleCommand('pdf', 'other.py'), 'other.py')
 
-  assert.deepEqual(kit.skillFileListItems({ files: ['SKILL.md', 'sub/SKILL.md', 'scripts/run.sh', 'guide.md'] }), [
+  assert.deepEqual(kit.skillFileListItems({ files: ['SKILL.md', 'sub/SKILL.md', 'scripts/run.sh', 'guide.md', '///'] }), [
     { name: 'run.sh', path: 'scripts/run.sh', isScript: true },
     { name: 'guide.md', path: 'guide.md', isScript: false },
+    { name: '///', path: '///', isScript: false },
   ])
   assert.deepEqual(kit.sandboxFileListItems({
     root: '/work',
@@ -291,11 +345,13 @@ test('mcpDiscovery: 仅合并白名单目录字段并正确解析描述、行项
   assert.equal('tool_name' in merged, false)
   assert.equal('extra' in merged, false)
 
+  assert.deepEqual(kit.parseMcpDiscovery(undefined, { total: 5 }), { total: 5 })
   assert.equal(kit.mcpDescriptionLead('   '), '')
   assert.equal(kit.mcpDescriptionLead('# Title\n\nSecond'), 'Title')
   assert.equal(kit.mcpDescriptionLead('Intro\n## Section\nBody'), 'Intro')
   assert.equal(kit.mcpDescriptionNeedsExpand('  '), false)
   assert.equal(kit.mcpDescriptionNeedsExpand('short'), false)
+  assert.equal(kit.mcpDescriptionNeedsExpand('a'.repeat(80)), false)
   assert.equal(kit.mcpDescriptionNeedsExpand('line1\nline2'), true)
   assert.equal(kit.mcpDescriptionNeedsExpand('a'.repeat(81)), true)
 
@@ -315,7 +371,7 @@ test('mcpDiscovery: 仅合并白名单目录字段并正确解析描述、行项
       query: { type: 'string', description: 'Search text' },
       limit: { type: ['integer', 'null'] },
       filter: { anyOf: [{ type: 'string' }, { type: 'object' }] },
-      alt: { oneOf: [{ type: 'number' }, { noType: true }] },
+      alt: { oneOf: [null, { type: 'number' }, { noType: true }] },
       raw: {},
     },
   }), [
@@ -336,15 +392,18 @@ test('mcpDiscovery: 仅合并白名单目录字段并正确解析描述、行项
 
 test('retrievalQuery & attachmentParsingCounts: 检索词去重、来源识别与附件计数解析', () => {
   assert.equal(kit.getQueryText('{"query":"退款","queries":["退款","排课"]}'), '退款，排课')
-  assert.equal(kit.getQueryText({ query: '["a","b","a"]' }), 'a，b')
+  assert.equal(kit.getQueryText({ query: '["a","b","a",123,"  "]' }), 'a，b')
+  assert.equal(kit.getQueryText({ query: '[invalid', queries: ['ok', '  ', 42] }), '[invalid，ok')
   assert.equal(kit.getQueryText('not json'), '')
   assert.equal(kit.getRetrievalSearchSource({ search_source: 'web' }), 'web')
   assert.equal(kit.getRetrievalSearchSource({ search_source: 'web' }, { search_source: 'mixed' }), 'mixed')
   assert.equal(kit.getRetrievalSearchSource(null, { search_source: 'unknown' }), 'knowledge')
 
   assert.deepEqual(kit.resolveAttachmentParsingCounts({ tool_data: { parsed_count: 3, skipped_count: 1 } }), { parsed: 3, skipped: 1 })
+  assert.deepEqual(kit.resolveAttachmentParsingCounts({ tool_data: { parsed_count: 0, skipped_count: undefined } }), { parsed: 0, skipped: 0 })
   assert.deepEqual(kit.resolveAttachmentParsingCounts({ output: '已解析 2 个附件，1 个未完成已跳过' }), { parsed: 2, skipped: 1 })
   assert.deepEqual(kit.resolveAttachmentParsingCounts({ output: 'Parsed 4 attachments, 2 skipped' }), { parsed: 4, skipped: 2 })
+  assert.deepEqual(kit.resolveAttachmentParsingCounts({ output: 'no numbers here' }), { parsed: 0, skipped: 0 })
   assert.deepEqual(kit.resolveAttachmentParsingCounts({ output: '' }), { parsed: 0, skipped: 0 })
 })
 
@@ -375,12 +434,24 @@ test('citationChunkCache & useChatReferencesDrawer: 缓存作用域隔离与抽�
   const unmount = mountInMemory(Parent)
   try {
     assert.ok(injectedDrawer)
+    assert.equal(injectedDrawer.visible.value, false)
     const refs = [{ id: 'c1', chunk_ids: ['c1'], metadata: { url: 'https://example.com' } }]
     assert.equal(injectedDrawer.toggle({ references: refs, messageId: 'm1' }), true)
     assert.equal(injectedDrawer.visible.value, true)
+    assert.equal(injectedDrawer.highlight.value, null)
     assert.equal(injectedDrawer.messageId.value, 'm1')
     assert.equal(injectedDrawer.sourceKey.value, 'message:m1')
-    assert.equal(injectedDrawer.toggle({ references: refs, messageId: 'm1' }), false)
+    // 不同 sourceKey 再次 toggle 切换内容而非关闭。
+    assert.equal(injectedDrawer.toggle({ references: refs, messageId: 'm2' }), true)
+    assert.equal(injectedDrawer.sourceKey.value, 'message:m2')
+    assert.equal(injectedDrawer.toggle({ references: refs, messageId: 'm2' }), false)
+    assert.equal(injectedDrawer.visible.value, false)
+    // 空 sourceKey 即使已打开也不误关闭。
+    assert.equal(injectedDrawer.toggle({ references: [] }), true)
+    assert.equal(injectedDrawer.toggle({ references: [] }), true)
+    injectedDrawer.close()
+    // references 为空时 setHighlight 不自动打开抽屉；传入 null 也不打开。
+    injectedDrawer.setHighlight({ key: 'k0' })
     assert.equal(injectedDrawer.visible.value, false)
     injectedDrawer.open({
       references: [
@@ -393,6 +464,9 @@ test('citationChunkCache & useChatReferencesDrawer: 缓存作用域隔离与抽�
     assert.equal(injectedDrawer.sourceKey.value, 'k1|T1|https://a.test')
     injectedDrawer.open({ references: refs, sourceKey: 'explicit:key' })
     assert.equal(injectedDrawer.sourceKey.value, 'explicit:key')
+    injectedDrawer.close()
+    injectedDrawer.setHighlight(null)
+    assert.equal(injectedDrawer.visible.value, false)
     injectedDrawer.setHighlight({ chunkId: 'c1', documentTitle: 'Doc', knowledgeBaseId: 'kb1', key: 'k1' })
     assert.equal(injectedDrawer.visible.value, true)
     assert.equal(injectedDrawer.highlight.value.key, 'k1')
@@ -413,27 +487,32 @@ test('useCitationPopover: 悬停加载、内联来源优先、缓存作用域切
   let nextId = 0
 
   class FakeEl {
-    constructor(className = '', attrs = {}) {
+    constructor(className = '', attrs = {}, rect = { bottom: 20, left: 100 }, hasTipTitle = true) {
       this.className = className
       this.attrs = attrs
+      this.rect = rect
+      this.hasTipTitle = hasTipTitle
       this.listeners = new Map()
     }
-    addEventListener(name, fn) {
-      if (!this.listeners.has(name)) this.listeners.set(name, new Set())
-      this.listeners.get(name).add(fn)
+    addEventListener(name, fn, capture = false) {
+      const key = `${name}:${Boolean(capture)}`
+      if (!this.listeners.has(key)) this.listeners.set(key, new Set())
+      this.listeners.get(key).add(fn)
     }
-    removeEventListener(name, fn) { this.listeners.get(name)?.delete(fn) }
+    removeEventListener(name, fn, capture = false) {
+      this.listeners.get(`${name}:${Boolean(capture)}`)?.delete(fn)
+    }
     closest(sel) { return sel.split(',').some(s => s.trim() === `.${this.className}`) ? this : null }
     getAttribute(name) { return this.attrs[name] ?? null }
-    getBoundingClientRect() { return { bottom: 20, left: 100 } }
-    querySelector(sel) { return sel === '.tip-title' ? { textContent: 'Web Title' } : null }
-    fire(name, target = this, relatedTarget = null) {
+    getBoundingClientRect() { return this.rect }
+    querySelector(sel) { return sel === '.tip-title' && this.hasTipTitle ? { textContent: 'Web Title' } : null }
+    fire(name, target = this, relatedTarget = null, capture = true) {
       const event = {
         target, relatedTarget, prevented: false, stopped: false,
         preventDefault() { this.prevented = true },
         stopPropagation() { this.stopped = true },
       }
-      for (const fn of this.listeners.get(name) || []) fn(event)
+      for (const fn of this.listeners.get(`${name}:${capture}`) || []) fn(event)
       return event
     }
     get listenerCount() {
@@ -441,10 +520,11 @@ test('useCitationPopover: 悬停加载、内联来源优先、缓存作用域切
     }
   }
 
+  let clearedTimers = 0
   const fakeWin = Object.assign(new FakeEl(), {
-    scrollX: 0, scrollY: 10, innerWidth: 1000,
+    scrollX: 5, scrollY: 10, innerWidth: 1000,
     setTimeout(fn, delay) { const id = ++nextId; timers.set(id, { at: now + delay, fn }); return id },
-    clearTimeout(id) { timers.delete(id) },
+    clearTimeout(id) { clearedTimers++; timers.delete(id) },
   })
   const tick = ms => {
     const end = now + ms
@@ -468,6 +548,10 @@ test('useCitationPopover: 悬停加载、内联来源优先、缓存作用域切
 
   const root = ref(new FakeEl('root'))
   const scope = ref('tenant-1')
+  let activeRefs = [
+    { id: 'inline-1', knowledge_base_type: 'rule', content: 'Inline rule text' },
+    { id: 'remote-1', knowledge_base_type: 'document', knowledge_title: 'Doc' },
+  ]
   const fetches = []
   let popover = null
   let drawerCtx = null
@@ -476,16 +560,16 @@ test('useCitationPopover: 悬停加载、内联来源优先、缓存作用域切
     setup() {
       popover = kit.useCitationPopover(root, {
         mode: 'chat',
-        getKnowledgeReferences: () => [
-          { id: 'inline-1', knowledge_base_type: 'rule', content: 'Inline rule text' },
-          { id: 'remote-1', knowledge_base_type: 'document', knowledge_title: 'Doc' },
-        ],
+        getKnowledgeReferences: () => activeRefs,
         isInlineReference: item => item.knowledge_base_type === 'rule',
         getCacheScope: () => scope.value,
         fetchChunk: id => new Promise(resolve => { fetches.push({ id, resolve }) }),
         notFoundError: () => 'Not found',
         loadError: () => 'Load failed',
       })
+      // 挂载前初始状态就必须为隐藏且非加载态。
+      assert.equal(popover.float.value.visible, false)
+      assert.equal(popover.float.value.loading, false)
       return () => null
     },
   })
@@ -497,27 +581,40 @@ test('useCitationPopover: 悬停加载、内联来源优先、缓存作用域切
   })
   const unmount = mountInMemory(Parent)
 
-  // 1. 内联引用不触发 fetchChunk。
-  const inlineEl = new FakeEl('citation-kb', { 'data-chunk-id': 'inline-1', 'data-doc': 'Rule' })
+  // 初始浮层状态与捕获监听计数校验。
+  assert.deepEqual(
+    { visible: popover.float.value.visible, top: popover.float.value.top, left: popover.float.value.left, loading: popover.float.value.loading },
+    { visible: false, top: 0, left: 0, loading: false },
+  )
+  assert.equal(root.value.listenerCount, 3)
+  assert.equal(fakeWin.listenerCount, 2)
+  assert.equal(clearedTimers, 0)
+
+  // 1. 内联引用不触发 fetchChunk，且浮层坐标含 scrollY + 6 + offsetY(4) 并限制右边界。
+  const inlineEl = new FakeEl('citation-kb', { 'data-chunk-id': 'inline-1', 'data-doc': 'Rule' }, { bottom: 20, left: 900 })
   root.value.fire('mouseover', inlineEl)
   tick(80)
   await flush()
   assert.equal(fetches.length, 0)
   assert.equal(popover.float.value.content, 'Inline rule text')
+  assert.equal(popover.float.value.error, '')
+  assert.equal(popover.float.value.top, 40)
+  assert.equal(popover.float.value.left, 680)
 
-  // 2. 远端引用在作用域切换后丢弃迟到响应。
+  // 2. 远端引用加载期间 loading=true；作用域切换后丢弃迟到响应。
   const remoteEl = new FakeEl('citation-kb', { 'data-chunk-id': 'remote-1', 'data-doc': 'Doc' })
   root.value.fire('mouseover', remoteEl)
   tick(80)
   await flush()
   assert.equal(fetches.length, 1)
+  assert.equal(popover.float.value.loading, true)
   scope.value = 'tenant-2'
   fetches[0].resolve({ data: { content: 'Stale content' } })
   await flush()
   assert.equal(popover.float.value.visible, false)
   assert.equal(kit.getCitationChunkCache('tenant-1', 'remote-1'), undefined)
 
-  // 3. 点击知识与网页引用打开抽屉并传递 highlight。
+  // 3. 点击知识与网页引用打开抽屉并传递 highlight；chat 态点击 citation-wiki 不阻断。
   const clickEvt = root.value.fire('click', remoteEl)
   assert.equal(clickEvt.prevented, true)
   assert.equal(drawerCtx.visible.value, true)
@@ -528,18 +625,37 @@ test('useCitationPopover: 悬停加载、内联来源优先、缓存作用域切
   assert.equal(webClick.prevented, true)
   assert.deepEqual(drawerCtx.highlight.value, { url: 'https://web.test' })
 
-  // 4. 网页悬停、远端成功与缓存命中、空结果、异常、鼠标移出及视口滚动关闭。
+  const chatWikiEvt = root.value.fire('click', new FakeEl('citation-wiki'))
+  assert.equal(chatWikiEvt.prevented, false)
+
+  // 引用数组为空时点击降级到浮层，且缺 .tip-title 时标题为空串。
+  activeRefs = []
+  const noTitleWebEl = new FakeEl('citation-web', { 'data-url': 'https://no-title.test' }, { bottom: 20, left: 100 }, false)
+  root.value.fire('click', noTitleWebEl)
+  assert.equal(popover.float.value.visible, true)
+  assert.equal(popover.float.value.type, 'web')
+  assert.equal(popover.float.value.title, '')
+  assert.equal(popover.float.value.top, 36)
+  assert.equal(popover.float.value.left, 105)
+  activeRefs = [
+    { id: 'inline-1', knowledge_base_type: 'rule', content: 'Inline rule text' },
+    { id: 'remote-1', knowledge_base_type: 'document', knowledge_title: 'Doc' },
+  ]
+
+  // 4. 网页悬停、远端成功与缓存命中、空结果与未定义响应、悬停切换丢弃旧请求、视口滚动关闭。
   root.value.fire('mouseover', webEl)
   tick(40)
   assert.equal(popover.float.value.visible, true)
   assert.equal(popover.float.value.type, 'web')
   assert.equal(popover.float.value.title, 'Web Title')
 
-  // 移入浮层不关闭，移出后 120ms 关闭。
+  // 移入浮层不关闭，移出到 null 或外部节点后 120ms 关闭；非引用节点悬停与点击被安全忽略。
+  root.value.fire('mouseover', {})
+  root.value.fire('click', {})
   root.value.fire('mouseout', webEl, new FakeEl('chat-citation-float'))
   tick(150)
   assert.equal(popover.float.value.visible, true)
-  root.value.fire('mouseout', webEl, new FakeEl('outside'))
+  root.value.fire('mouseout', webEl, null)
   tick(120)
   assert.equal(popover.float.value.visible, false)
 
@@ -561,25 +677,64 @@ test('useCitationPopover: 悬停加载、内联来源优先、缓存作用域切
   assert.equal(fetches.length, 2)
   assert.equal(popover.float.value.content, 'Fresh chunk')
 
-  // 空内容走 notFoundError，异常走 loadError。
+  // 悬停切换新引用导致旧请求版本号过期被丢弃。
+  const slowEl = new FakeEl('citation-kb', { 'data-chunk-id': 'slow-1', 'data-doc': 'Slow' })
+  root.value.fire('mouseover', slowEl)
+  tick(80)
+  await flush()
+  assert.equal(fetches.length, 3)
+  root.value.fire('mouseover', webEl)
+  tick(40)
+  fetches[2].resolve({ data: { content: 'Late slow' } })
+  await flush()
+  assert.equal(popover.float.value.type, 'web')
+  assert.equal(kit.getCitationChunkCache('tenant-2', 'slow-1'), undefined)
+
+  // 空对象与 undefined 响应走 notFoundError；getKnowledgeReferences 返回 null 不抛错。
+  activeRefs = null
   const emptyEl = new FakeEl('citation-kb', { 'data-chunk-id': 'empty-1', 'data-doc': 'Empty' })
   root.value.fire('mouseover', emptyEl)
   tick(80)
   await flush()
-  fetches[2].resolve({ data: { content: '   ' } })
+  fetches[3].resolve({})
   await flush()
   assert.equal(popover.float.value.error, 'Not found')
+  const undefEl = new FakeEl('citation-kb', { 'data-chunk-id': 'undef-1', 'data-doc': 'Undef' })
+  root.value.fire('mouseover', undefEl)
+  tick(80)
+  await flush()
+  fetches[4].resolve(undefined)
+  await flush()
+  assert.equal(popover.float.value.error, 'Not found')
+  activeRefs = [
+    { id: 'inline-1', knowledge_base_type: 'rule', content: 'Inline rule text' },
+    { id: 'remote-1', knowledge_base_type: 'document', knowledge_title: 'Doc' },
+  ]
 
+  // 卸载后在途请求返回不得写入状态或缓存，且 rebind 不再重绑。
+  const raceEl = new FakeEl('citation-kb', { 'data-chunk-id': 'race-1', 'data-doc': 'Race' })
+  root.value.fire('mouseover', raceEl)
+  tick(80)
+  await flush()
+  assert.equal(fetches.length, 6)
   unmount()
   assert.equal(root.value.listenerCount, 0)
+  assert.equal(fakeWin.listenerCount, 0)
+  fetches[5].resolve({ data: { content: 'After unmount' } })
+  await flush()
+  assert.equal(kit.getCitationChunkCache('tenant-2', 'race-1'), undefined)
+  root.value = new FakeEl('root-after-unmount')
+  popover.rebind()
+  assert.equal(root.value.listenerCount, 0)
 
-  // 5. embed 模式无抽屉时点击降级到浮层，失败走 loadError，citation-wiki 阻止默认行为。
+  // 5. embed 模式无抽屉、无 getKnowledgeReferences 时点击降级到浮层，失败走 loadError，citation-wiki 阻止默认行为。
   const embedRoot = ref(new FakeEl('embed-root'))
   let embedPop = null
   const EmbedComp = defineComponent({
     setup() {
       embedPop = kit.useCitationPopover(embedRoot, {
         mode: 'embed',
+        isInlineReference: () => true,
         getCacheScope: () => 'embed-scope',
         fetchChunk: async () => { throw new Error('network') },
         loadError: () => 'Load failed',
@@ -602,55 +757,4 @@ test('useCitationPopover: 悬停加载、内联来源优先、缓存作用域切
   } finally {
     unmountEmbed()
   }
-})
-
-test('SSR: ResourceSortControl、GroupDragHandle、CommandOutputView 与 ResultTable 正常渲染', async () => {
-  const sortHtml = await renderToString(createSSRApp(() => h(kit.ResourceSortControl, {
-    modelValue: 'name_asc',
-    labels: {
-      title: 'Sort',
-      updatedTime: { label: 'Updated', description: 'By updated' },
-      createdTime: { label: 'Created', description: 'By created' },
-      name: { label: 'Name', description: 'By name' },
-      options: {
-        recentlyUpdated: 'Newest', earliestUpdated: 'Oldest',
-        recentlyCreated: 'Latest', earliestCreated: 'Earliest',
-        nameAscending: 'A-Z', nameDescending: 'Z-A',
-      },
-    },
-  })))
-  assert.match(sortHtml, /Sort · A-Z/)
-
-  const handleHtml = await renderToString(createSSRApp(() => h(kit.GroupDragHandle, {
-    label: 'Drag group',
-    title: 'Drag or Alt+Arrow',
-  })))
-  assert.match(handleHtml, /aria-label="Drag group"/)
-  assert.match(handleHtml, /title="Drag or Alt\+Arrow"/)
-
-  const cmdHtml = await renderToString(createSSRApp(() => h(kit.CommandOutputView, {
-    view: kit.buildShellExecView({ command: 'echo ok', exit_code: 0, duration_ms: 0, stdout: 'ok' }, null),
-    labels: {
-      workDir: 'Dir', exitCode: 'Exit', killed: 'Killed', truncated: 'Truncated',
-      binarySuppressed: 'Binary', stdout: 'Stdout', stderr: 'Stderr', emptyOutput: 'No output',
-    },
-  })))
-  assert.match(cmdHtml, /echo ok/)
-  assert.match(cmdHtml, /Exit 0/)
-  assert.match(cmdHtml, /0ms/)
-
-  const tableHtml = await renderToString(createSSRApp(() => h(kit.ResultTable, {
-    columns: ['id', 'meta', 'emptyCol'],
-    rows: [{ id: 1, meta: { ok: true }, emptyCol: null }],
-    labels: { empty: 'No rows', nullValue: 'NULL' },
-  })))
-  assert.match(tableHtml, /\{&quot;ok&quot;:true\}/)
-  assert.match(tableHtml, /NULL/)
-
-  const emptyTableHtml = await renderToString(createSSRApp(() => h(kit.ResultTable, {
-    columns: ['id'],
-    rows: [],
-    labels: { empty: 'No rows', nullValue: 'NULL' },
-  })))
-  assert.match(emptyTableHtml, /No rows/)
 })

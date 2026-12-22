@@ -85,10 +85,7 @@ export function sandboxPreviewRemaining(event: ToolEventLike | null | undefined)
   const stat = getSandboxDiffStat(event)
   const preview = getSandboxFilePreview(event)
   if (!stat || !preview) return 0
-  const previewLines = preview
-    .split('\n')
-    .filter((line, index, lines) => !(index === lines.length - 1 && line === ''))
-    .length
+  const previewLines = preview.replace(/\n$/, '').split('\n').length
   return Math.max(0, stat.added - previewLines)
 }
 
@@ -102,9 +99,8 @@ export function skillScriptTitleCommand(skillName: string, command: string): str
 }
 
 function basename(path: string): string {
-  const trimmed = path.replace(/\/+$/, '')
-  const parts = trimmed.split('/').filter(Boolean)
-  return parts[parts.length - 1] || trimmed || path
+  const parts = path.split('/').filter(Boolean)
+  return parts[parts.length - 1] || path
 }
 
 function relativeToRoot(path: string, root: string): string {
