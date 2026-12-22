@@ -37,13 +37,14 @@ const CHAT_REFERENCES_DRAWER_KEY: InjectionKey<ChatReferencesDrawerContext> = Sy
   'chatReferencesDrawer',
 )
 
+function referenceFallbackKey(item: ChatReferenceItem): string {
+  return item.id || item.knowledge_id || item.knowledge_title || item.metadata?.url || ''
+}
+
 function fallbackSourceKey(options: ChatReferencesDrawerOpenOptions): string {
   if (options.sourceKey) return options.sourceKey
   if (options.messageId) return `message:${options.messageId}`
-  return options.references
-    .map(item => item.id || item.knowledge_id || item.knowledge_title || item.metadata?.url || '')
-    .filter(Boolean)
-    .join('|')
+  return options.references.map(referenceFallbackKey).filter(Boolean).join('|')
 }
 
 export function provideChatReferencesDrawer(): ChatReferencesDrawerContext {

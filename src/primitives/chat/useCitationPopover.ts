@@ -1,11 +1,15 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
-import { resolveCitationChunkId } from './citationMarkdown'
+import { resolveCitationChunkId } from './citationMarkdown.ts'
 import {
   getCitationChunkCache,
   setCitationChunkCache,
   type CitationChunkCacheValue,
-} from './citationChunkCache'
-import { useChatReferencesDrawer, type ChatReferenceItem } from './useChatReferencesDrawer'
+} from './citationChunkCache.ts'
+import {
+  useChatReferencesDrawer,
+  type ChatReferenceItem,
+  type ChatReferencesDrawerContext,
+} from './useChatReferencesDrawer.ts'
 
 export type CitationFloatState = {
   visible: boolean
@@ -29,28 +33,29 @@ export type CitationPopoverOptions = {
   loadError: () => string
 }
 
-async function fetchChunkResult(
-  chunkId: string,
-  options: CitationPopoverOptions,
-): Promise<CitationChunkCacheValue> {
-  try {
-    const res = await options.fetchChunk(chunkId)
-    const content = String(res?.data?.content || '').trim()
-    return {
-      content,
-      ...(!content && options.notFoundError ? { error: options.notFoundError() } : {}),
-    }
-  } catch {
-    return { content: '', error: options.loadError() }
-  }
+type PopoverRuntime = {
+  float: Ref<CitationFloatState>
+  rootRef: Ref<HTMLElement | null>
+  drawer: ChatReferencesDrawerContext | null
+  options: CitationPopoverOptions
+  isChat: boolean
+  popupSelector: string
+  hoverTimer: number | null
+  closeTimer: number | null
+  requestVersion: number
+  boundRoot: HTMLElement | null
+  disposed: boolean
 }
 
-/** 共享引用浮层交互生命周期；访问权限、内联来源判定与错误文案由消费端注入。 */
-export function useCitationPopover(rootRef: Ref<HTMLElement | null>, options: CitationPopoverOptions) {
-  const referencesDrawer = useChatReferencesDrawer()
-  const isChat = options.mode === 'chat'
-  const popupSelector = `.${options.mode}-citation-float`
-  const float = ref<CitationFloatState>({
+type RootEventHandlers = {
+  onMouseOver: (e: Event) => void
+  onMouseOut: (e: Event) => void
+  onClick: (e: Event) => void
+  onViewportChange: () => void
+}
+
+function createEmptyFloatState(): CitationFloatState {
+  return {
     visible: false,
     type: 'kb',
     top: 0,
@@ -60,207 +65,251 @@ export function useCitationPopover(rootRef: Ref<HTMLElement | null>, options: Ci
     url: '',
     loading: false,
     error: '',
-  })
+  }
+}
 
-  let hoverTimer: number | null = null
-  let closeTimer: number | null = null
-  let requestVersion = 0
-  let boundRoot: HTMLElement | null = null
-  let disposed = false
+function readAttr(el: HTMLElement, name: string): string {
+  return el.getAttribute(name) || ''
+}
 
-  const cancelHover = () => {
-    if (hoverTimer !== null) window.clearTimeout(hoverTimer)
-    hoverTimer = null
+function applyFloatPosition(state: CitationFloatState, el: HTMLElement, offsetY = 0) {
+  const rect = el.getBoundingClientRect()
+  state.top = rect.bottom + window.scrollY + 6 + offsetY
+  state.left = Math.min(rect.left + window.scrollX, window.innerWidth - 320)
+}
+
+function applyKbContent(state: CitationFloatState, content: string, error = '') {
+  state.content = content
+  state.error = error
+  state.loading = false
+}
+
+function clearOptionalTimer(timer: number | null): null {
+  if (timer !== null) window.clearTimeout(timer)
+  return null
+}
+
+function resolveElementChunkId(el: HTMLElement, options: CitationPopoverOptions): string {
+  const raw = readAttr(el, 'data-chunk-id')
+  const meta = { doc: readAttr(el, 'data-doc'), kbId: readAttr(el, 'data-kb-id') }
+  return resolveCitationChunkId(raw, meta, options.getKnowledgeReferences?.()) || raw
+}
+
+function findInlineReference(chunkId: string, options: CitationPopoverOptions): ChatReferenceItem | undefined {
+  const matcher = options.isInlineReference
+  if (!matcher) return undefined
+  return options.getKnowledgeReferences?.()?.find(item => item.id === chunkId && matcher(item))
+}
+
+function resolveNotFoundError(content: string, options: CitationPopoverOptions): string {
+  return !content && options.notFoundError ? options.notFoundError() : ''
+}
+
+async function fetchChunkResult(
+  chunkId: string,
+  options: CitationPopoverOptions,
+): Promise<CitationChunkCacheValue> {
+  try {
+    const res = await options.fetchChunk(chunkId)
+    const content = String(res?.data?.content || '').trim()
+    const error = resolveNotFoundError(content, options)
+    return error ? { content, error } : { content }
+  } catch {
+    return { content: '', error: options.loadError() }
+  }
+}
+
+function tryOpenCitationDrawer(
+  drawer: ChatReferencesDrawerContext | null,
+  options: CitationPopoverOptions,
+  payload: { url?: string; chunkId?: string },
+): boolean {
+  const refs = options.getKnowledgeReferences?.() || []
+  if (!drawer || !refs.length) return false
+  drawer.open({ references: refs, highlight: payload })
+  return true
+}
+
+function resetRuntime(rt: PopoverRuntime) {
+  rt.requestVersion++
+  rt.hoverTimer = clearOptionalTimer(rt.hoverTimer)
+  rt.closeTimer = clearOptionalTimer(rt.closeTimer)
+  rt.float.value.visible = false
+  applyKbContent(rt.float.value, '')
+}
+
+function openWebCitation(rt: PopoverRuntime, el: HTMLElement) {
+  rt.requestVersion++
+  const state = rt.float.value
+  state.type = 'web'
+  state.url = readAttr(el, 'data-url')
+  state.title = el.querySelector('.tip-title')?.textContent || ''
+  applyKbContent(state, '')
+  state.visible = true
+  applyFloatPosition(state, el)
+}
+
+function resolveImmediateKbResult(
+  chunkId: string,
+  scope: string,
+  options: CitationPopoverOptions,
+): CitationChunkCacheValue | null {
+  // 规则/话术等内联引用已随回答下发，chunk 接口拒绝组件托管知识库，直接展示内联内容。
+  const inlineRef = findInlineReference(chunkId, options)
+  if (inlineRef) {
+    const content = String(inlineRef.content || '').trim()
+    return { content, error: resolveNotFoundError(content, options) }
+  }
+  return getCitationChunkCache(scope, chunkId) ?? null
+}
+
+async function openKbCitation(rt: PopoverRuntime, el: HTMLElement) {
+  // 嵌入态悬停沿用原始 chunkId 读取，点击打开抽屉高亮时仍走别名解析。
+  const chunkId = rt.isChat ? resolveElementChunkId(el, rt.options) : readAttr(el, 'data-chunk-id')
+  if (!chunkId) return
+  const version = ++rt.requestVersion
+  const state = rt.float.value
+  state.type = 'kb'
+  state.title = readAttr(el, 'data-doc')
+  state.url = ''
+  state.visible = true
+  applyFloatPosition(state, el, 4)
+
+  const scope = rt.options.getCacheScope()
+  const immediate = resolveImmediateKbResult(chunkId, scope, rt.options)
+  if (immediate) {
+    applyKbContent(state, immediate.content, immediate.error || '')
+    return
   }
 
-  const cancelClose = () => {
-    if (closeTimer !== null) {
-      window.clearTimeout(closeTimer)
-      closeTimer = null
-    }
+  state.loading = true
+  state.error = ''
+  state.content = ''
+  const result = await fetchChunkResult(chunkId, rt.options)
+  // 悬停切换、根节点替换或访问范围变化后丢弃迟到响应。
+  if (rt.disposed || version !== rt.requestVersion || scope !== rt.options.getCacheScope()) return
+  setCitationChunkCache(scope, chunkId, result)
+  applyKbContent(state, result.content, result.error || '')
+}
+
+function scheduleRuntimeClose(rt: PopoverRuntime) {
+  rt.closeTimer = clearOptionalTimer(rt.closeTimer)
+  rt.closeTimer = window.setTimeout(() => {
+    rt.closeTimer = null
+    if (rt.isChat && document.querySelector(`.citation-kb:hover, .citation-web:hover, ${rt.popupSelector}:hover`)) return
+    rt.float.value.visible = false
+  }, 120)
+}
+
+function handleHoverOver(rt: PopoverRuntime, e: Event) {
+  const target = e.target as HTMLElement
+  const kbEl = target.closest?.('.citation-kb') as HTMLElement | null
+  const webEl = target.closest?.('.citation-web') as HTMLElement | null
+  if (!kbEl && !webEl) return
+  rt.closeTimer = clearOptionalTimer(rt.closeTimer)
+  rt.hoverTimer = clearOptionalTimer(rt.hoverTimer)
+  rt.hoverTimer = window.setTimeout(() => {
+    rt.hoverTimer = null
+    if (kbEl) void openKbCitation(rt, kbEl)
+    else openWebCitation(rt, webEl!)
+  }, kbEl ? 80 : 40)
+}
+
+function handleHoverOut(rt: PopoverRuntime, e: Event) {
+  const related = (e as MouseEvent).relatedTarget as HTMLElement | null
+  if (related?.closest?.(`.citation-kb, .citation-web, ${rt.popupSelector}`)) return
+  rt.hoverTimer = clearOptionalTimer(rt.hoverTimer)
+  scheduleRuntimeClose(rt)
+}
+
+function handleWebClick(rt: PopoverRuntime, e: Event, webEl: HTMLElement) {
+  e.preventDefault()
+  e.stopPropagation()
+  if (!tryOpenCitationDrawer(rt.drawer, rt.options, { url: readAttr(webEl, 'data-url') })) {
+    openWebCitation(rt, webEl)
   }
+}
 
-  const reset = () => {
-    requestVersion++
-    cancelHover()
-    cancelClose()
-    float.value.visible = false
-    float.value.loading = false
-    float.value.content = ''
-    float.value.error = ''
+function handleKbClick(rt: PopoverRuntime, e: Event, kbEl: HTMLElement) {
+  e.preventDefault()
+  e.stopPropagation()
+  const chunkId = resolveElementChunkId(kbEl, rt.options)
+  if (!tryOpenCitationDrawer(rt.drawer, rt.options, { chunkId })) void openKbCitation(rt, kbEl)
+}
+
+function dispatchCitationClick(rt: PopoverRuntime, e: Event) {
+  const target = e.target as HTMLElement
+  const webEl = target.closest?.('.citation-web') as HTMLElement | null
+  if (webEl) return handleWebClick(rt, e, webEl)
+  const kbEl = target.closest?.('.citation-kb') as HTMLElement | null
+  if (kbEl) return handleKbClick(rt, e, kbEl)
+  if (!rt.isChat && target.closest?.('.citation-wiki')) {
+    e.preventDefault()
+    e.stopPropagation()
   }
+}
 
-  const applyKbContent = (content: string, error = '') => {
-    float.value.content = content
-    float.value.error = error
-    float.value.loading = false
+function bindRootListeners(root: HTMLElement, isChat: boolean, handlers: RootEventHandlers) {
+  root.addEventListener('mouseover', handlers.onMouseOver, true)
+  root.addEventListener('mouseout', handlers.onMouseOut, true)
+  root.addEventListener('click', handlers.onClick, true)
+  if (isChat) {
+    window.addEventListener('scroll', handlers.onViewportChange, true)
+    window.addEventListener('resize', handlers.onViewportChange, true)
   }
+}
 
-  const resolveChunkId = (el: HTMLElement) => {
-    const raw = el.getAttribute('data-chunk-id') || ''
-    return resolveCitationChunkId(raw, {
-      doc: el.getAttribute('data-doc') || '',
-      kbId: el.getAttribute('data-kb-id') || '',
-    }, options.getKnowledgeReferences?.()) || raw
+function unbindRootListeners(root: HTMLElement | null, handlers: RootEventHandlers) {
+  root?.removeEventListener('mouseover', handlers.onMouseOver, true)
+  root?.removeEventListener('mouseout', handlers.onMouseOut, true)
+  root?.removeEventListener('click', handlers.onClick, true)
+  window.removeEventListener('scroll', handlers.onViewportChange, true)
+  window.removeEventListener('resize', handlers.onViewportChange, true)
+}
+
+function syncRootBinding(rt: PopoverRuntime, handlers: RootEventHandlers) {
+  if (rt.disposed || rt.boundRoot === rt.rootRef.value) return
+  unbindRootListeners(rt.boundRoot, handlers)
+  rt.boundRoot = null
+  resetRuntime(rt)
+  rt.boundRoot = rt.rootRef.value
+  if (rt.boundRoot) bindRootListeners(rt.boundRoot, rt.isChat, handlers)
+}
+
+/** 共享引用浮层交互生命周期；访问权限、内联来源判定与错误文案由消费端注入。 */
+export function useCitationPopover(rootRef: Ref<HTMLElement | null>, options: CitationPopoverOptions) {
+  const rt: PopoverRuntime = {
+    float: ref<CitationFloatState>(createEmptyFloatState()),
+    rootRef,
+    drawer: useChatReferencesDrawer(),
+    options,
+    isChat: options.mode === 'chat',
+    popupSelector: `.${options.mode}-citation-float`,
+    hoverTimer: null,
+    closeTimer: null,
+    requestVersion: 0,
+    boundRoot: null,
+    disposed: false,
   }
-
-  const positionFor = (el: HTMLElement, offsetY = 0) => {
-    const rect = el.getBoundingClientRect()
-    float.value.top = rect.bottom + window.scrollY + 6 + offsetY
-    float.value.left = Math.min(rect.left + window.scrollX, window.innerWidth - 320)
+  const handlers: RootEventHandlers = {
+    onMouseOver: e => handleHoverOver(rt, e),
+    onMouseOut: e => handleHoverOut(rt, e),
+    onClick: e => dispatchCitationClick(rt, e),
+    onViewportChange: () => { if (rt.float.value.visible) scheduleRuntimeClose(rt) },
   }
-
-  const openWeb = (el: HTMLElement) => {
-    requestVersion++
-    float.value.type = 'web'
-    float.value.url = el.getAttribute('data-url') || ''
-    float.value.title = el.querySelector('.tip-title')?.textContent || ''
-    applyKbContent('')
-    float.value.visible = true
-    positionFor(el)
-  }
-
-  const findInlineReference = (chunkId: string): ChatReferenceItem | undefined => {
-    const matcher = options.isInlineReference
-    if (!matcher) return undefined
-    return options.getKnowledgeReferences?.()?.find(item => item.id === chunkId && matcher(item))
-  }
-
-  const openKb = async (el: HTMLElement) => {
-    // 嵌入态悬停沿用原始 chunkId 读取，点击打开抽屉高亮时仍走别名解析。
-    const chunkId = isChat ? resolveChunkId(el) : el.getAttribute('data-chunk-id') || ''
-    if (!chunkId) return
-    const version = ++requestVersion
-    float.value.type = 'kb'
-    float.value.title = el.getAttribute('data-doc') || ''
-    float.value.url = ''
-    float.value.visible = true
-    positionFor(el, 4)
-
-    // 规则/话术等内联引用已随回答下发，chunk 接口拒绝组件托管知识库，直接展示内联内容。
-    const inlineRef = findInlineReference(chunkId)
-    if (inlineRef) {
-      const content = String(inlineRef.content || '').trim()
-      applyKbContent(content, !content && options.notFoundError ? options.notFoundError() : '')
-      return
-    }
-
-    const scope = options.getCacheScope()
-    const cached = getCitationChunkCache(scope, chunkId)
-    if (cached) {
-      applyKbContent(cached.content, cached.error || '')
-      return
-    }
-
-    float.value.loading = true
-    float.value.error = ''
-    float.value.content = ''
-    const result = await fetchChunkResult(chunkId, options)
-    // 悬停切换、根节点替换或访问范围变化后丢弃迟到响应。
-    if (disposed || version !== requestVersion || scope !== options.getCacheScope()) return
-    setCitationChunkCache(scope, chunkId, result)
-    applyKbContent(result.content, result.error || '')
-  }
-
-  const scheduleClose = () => {
-    cancelClose()
-    closeTimer = window.setTimeout(() => {
-      closeTimer = null
-      if (isChat && document.querySelector(`.citation-kb:hover, .citation-web:hover, ${popupSelector}:hover`)) return
-      float.value.visible = false
-    }, 120)
-  }
-
-  const onMouseOver = (e: Event) => {
-    const target = e.target as HTMLElement
-    const kbEl = target.closest?.('.citation-kb') as HTMLElement | null
-    const webEl = target.closest?.('.citation-web') as HTMLElement | null
-    if (!kbEl && !webEl) return
-    cancelClose()
-    cancelHover()
-    hoverTimer = window.setTimeout(() => {
-      hoverTimer = null
-      if (kbEl) void openKb(kbEl)
-      else if (webEl) openWeb(webEl)
-    }, kbEl ? 80 : 40)
-  }
-
-  const onMouseOut = (e: Event) => {
-    const rt = (e as MouseEvent).relatedTarget as HTMLElement | null
-    if (rt?.closest?.(`.citation-kb, .citation-web, ${popupSelector}`)) return
-    cancelHover()
-    scheduleClose()
-  }
-
-  const openDrawerForCitation = (payload: { url?: string; chunkId?: string }) => {
-    const refs = options.getKnowledgeReferences?.() || []
-    if (!referencesDrawer || !refs.length) return false
-    referencesDrawer.open({ references: refs, highlight: payload })
-    return true
-  }
-
-  const onClick = (e: Event) => {
-    const target = e.target as HTMLElement
-    const webEl = target.closest?.('.citation-web') as HTMLElement | null
-    if (webEl) {
-      e.preventDefault()
-      e.stopPropagation()
-      const url = webEl.getAttribute('data-url') || ''
-      if (!openDrawerForCitation({ url })) openWeb(webEl)
-      return
-    }
-
-    const kbEl = target.closest?.('.citation-kb') as HTMLElement | null
-    if (kbEl) {
-      e.preventDefault()
-      e.stopPropagation()
-      const chunkId = resolveChunkId(kbEl)
-      if (!openDrawerForCitation({ chunkId })) void openKb(kbEl)
-      return
-    }
-
-    if (!isChat && target.closest?.('.citation-wiki')) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
-  }
-
-  const onViewportChange = () => {
-    if (float.value.visible) scheduleClose()
-  }
-
-  const unbind = () => {
-    boundRoot?.removeEventListener('mouseover', onMouseOver, true)
-    boundRoot?.removeEventListener('mouseout', onMouseOut, true)
-    boundRoot?.removeEventListener('click', onClick, true)
-    window.removeEventListener('scroll', onViewportChange, true)
-    window.removeEventListener('resize', onViewportChange, true)
-    boundRoot = null
-  }
-
-  const rebind = () => {
-    if (disposed || boundRoot === rootRef.value) return
-    unbind()
-    reset()
-    boundRoot = rootRef.value
-    if (!boundRoot) return
-    boundRoot.addEventListener('mouseover', onMouseOver, true)
-    boundRoot.addEventListener('mouseout', onMouseOut, true)
-    boundRoot.addEventListener('click', onClick, true)
-    if (isChat) {
-      window.addEventListener('scroll', onViewportChange, true)
-      window.addEventListener('resize', onViewportChange, true)
-    }
-  }
+  const rebind = () => syncRootBinding(rt, handlers)
+  const cancelClose = () => { rt.closeTimer = clearOptionalTimer(rt.closeTimer) }
+  const scheduleClose = () => scheduleRuntimeClose(rt)
 
   watch(rootRef, rebind, { flush: 'post' })
-  watch(options.getCacheScope, reset, { flush: 'sync' })
+  watch(options.getCacheScope, () => resetRuntime(rt), { flush: 'sync' })
   onMounted(rebind)
   onBeforeUnmount(() => {
-    disposed = true
-    unbind()
-    reset()
+    rt.disposed = true
+    unbindRootListeners(rt.boundRoot, handlers)
+    rt.boundRoot = null
+    resetRuntime(rt)
   })
 
-  return { float, rebind, cancelClose, scheduleClose }
+  return { float: rt.float, rebind, cancelClose, scheduleClose }
 }

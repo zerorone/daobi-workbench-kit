@@ -1,4 +1,4 @@
-import { parseRecord } from '../utils/records'
+import { parseRecord } from '../utils/records.ts'
 
 const SKILL_SCRIPT_EXT = /\.(py|sh|bash|js|ts|rb|pl|php)$/i
 const SKILL_MD = /(^|\/)SKILL\.md$/i
@@ -130,25 +130,24 @@ export function skillFileListItems(data: unknown): SkillFileListItem[] {
     }))
 }
 
+function toSandboxFileItem(entry: unknown, root: string): SkillFileListItem {
+  const item = parseRecord(entry)
+  const path = stringField(item, 'path')
+  const name = stringField(item, 'name') || basename(path)
+  const size = typeof item.size === 'number' && Number.isFinite(item.size) ? item.size : undefined
+  return {
+    name: relativeToRoot(path, root) || name,
+    path,
+    size,
+    modifiedAt: stringField(item, 'modified_at'),
+    isScript: isSkillScriptPath(path || name),
+  }
+}
+
 export function sandboxFileListItems(data: unknown): SkillFileListItem[] {
   const record = parseRecord(data)
   const root = stringField(record, 'root') || stringField(record, 'path')
-  const entries = record.entries
-  if (!Array.isArray(entries)) return []
-  return entries.map(entry => {
-    const item = parseRecord(entry)
-    const path = stringField(item, 'path')
-    const name = stringField(item, 'name') || basename(path)
-    const sizeRaw = item.size
-    const size = typeof sizeRaw === 'number' && Number.isFinite(sizeRaw) ? sizeRaw : undefined
-    return {
-      name: relativeToRoot(path, root) || name,
-      path,
-      size,
-      modifiedAt: stringField(item, 'modified_at'),
-      isScript: isSkillScriptPath(path || name),
-    }
-  })
+  return Array.isArray(record.entries) ? record.entries.map(entry => toSandboxFileItem(entry, root)) : []
 }
 
 export function formatSandboxModifiedAt(value: string): string {

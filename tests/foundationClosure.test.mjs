@@ -2,7 +2,33 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createRenderer, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import * as kit from '../dist/index.js'
+import * as distKit from '../dist/index.js'
+import * as records from '../src/primitives/utils/records.ts'
+import * as groupOrder from '../src/primitives/cards/groupOrder.ts'
+import * as useGroupDragMod from '../src/primitives/cards/useGroupDrag.ts'
+import * as shellExecResult from '../src/primitives/chat/shellExecResult.ts'
+import * as skillToolDisplay from '../src/primitives/chat/skillToolDisplay.ts'
+import * as mcpDiscovery from '../src/primitives/chat/mcpDiscovery.ts'
+import * as retrievalQuery from '../src/primitives/chat/retrievalQuery.ts'
+import * as attachmentParsingCounts from '../src/primitives/chat/attachmentParsingCounts.ts'
+import * as citationChunkCache from '../src/primitives/chat/citationChunkCache.ts'
+import * as chatReferencesDrawer from '../src/primitives/chat/useChatReferencesDrawer.ts'
+import * as citationPopover from '../src/primitives/chat/useCitationPopover.ts'
+
+const kit = {
+  ...distKit,
+  ...records,
+  ...groupOrder,
+  ...useGroupDragMod,
+  ...shellExecResult,
+  ...skillToolDisplay,
+  ...mcpDiscovery,
+  ...retrievalQuery,
+  ...attachmentParsingCounts,
+  ...citationChunkCache,
+  ...chatReferencesDrawer,
+  ...citationPopover,
+}
 
 const flush = async () => {
   await new Promise(resolve => setImmediate(resolve))
@@ -199,6 +225,19 @@ test('shellExecResult: 支持结构化数据、历史围栏解析、旧头剥离
   assert.equal(legacy.workDir, '/tmp')
   assert.equal(legacy.stdout, 'plain body')
 
+  const scriptNoArgs = kit.buildShellExecView(
+    { exit_code: 'NaN', duration_ms: '' },
+    { skill_name: 'ocr', script_path: 'parse.sh' },
+    '## Standard Output\n```\nstd out\n```\n## Standard Error\n```\nstd err\n```',
+  )
+  assert.equal(scriptNoArgs.command, 'ocr/parse.sh')
+  assert.equal(scriptNoArgs.exitCode, null)
+  assert.equal(scriptNoArgs.stdout, 'std out')
+  assert.equal(scriptNoArgs.stderr, 'std err')
+
+  const emptyCmd = kit.buildShellExecView({}, {})
+  assert.equal(emptyCmd.command, '')
+
   assert.equal(kit.previewShellCommand('  a   b  c  ', 10), 'a b c')
   assert.equal(kit.previewShellCommand('0123456789', 6), '01234…')
 })
@@ -227,13 +266,20 @@ test('skillToolDisplay: 保持标题格式、路径解析、diff 计数与文件
     entries: [
       { path: '/work/src/a.ts', size: 120, modified_at: '2026-12-22T08:05:00' },
       { path: '/work', name: 'root' },
+      { path: '/other/file.txt', size: Number.NaN },
     ],
   }), [
     { name: 'src/a.ts', path: '/work/src/a.ts', size: 120, modifiedAt: '2026-12-22T08:05:00', isScript: true },
     { name: '.', path: '/work', size: undefined, modifiedAt: '', isScript: false },
+    { name: '/other/file.txt', path: '/other/file.txt', size: undefined, modifiedAt: '', isScript: false },
   ])
+  assert.deepEqual(kit.sandboxFileListItems({ path: '/dir/', entries: [{ name: 'only-name.py' }] }), [
+    { name: 'only-name.py', path: '', size: undefined, modifiedAt: '', isScript: true },
+  ])
+  assert.deepEqual(kit.sandboxFileListItems({ entries: 'bad' }), [])
   assert.equal(kit.formatSandboxModifiedAt('2026-12-22T08:05:00'), '2026-12-22 08:05')
   assert.equal(kit.formatSandboxModifiedAt('not-a-date'), 'not-a-date')
+  assert.equal(kit.formatSandboxModifiedAt('  '), '')
 })
 
 test('mcpDiscovery: 仅合并白名单目录字段并正确解析描述、行项与 schema 参数', () => {
@@ -245,8 +291,10 @@ test('mcpDiscovery: 仅合并白名单目录字段并正确解析描述、行项
   assert.equal('tool_name' in merged, false)
   assert.equal('extra' in merged, false)
 
+  assert.equal(kit.mcpDescriptionLead('   '), '')
   assert.equal(kit.mcpDescriptionLead('# Title\n\nSecond'), 'Title')
   assert.equal(kit.mcpDescriptionLead('Intro\n## Section\nBody'), 'Intro')
+  assert.equal(kit.mcpDescriptionNeedsExpand('  '), false)
   assert.equal(kit.mcpDescriptionNeedsExpand('short'), false)
   assert.equal(kit.mcpDescriptionNeedsExpand('line1\nline2'), true)
   assert.equal(kit.mcpDescriptionNeedsExpand('a'.repeat(81)), true)
@@ -255,6 +303,11 @@ test('mcpDiscovery: 仅合并白名单目录字段并正确解析描述、行项
     mode: 'list_servers',
     servers: [{ name: 'srv', usage_instructions: 'use me', description: 'fallback', status: 'ready' }, { bad: true }],
   }), [{ name: 'srv', description: 'use me', status: 'ready', serverName: '' }])
+  assert.deepEqual(kit.mcpDiscoveryRows({
+    mode: 'list_tools',
+    tools: [{ name: 't1', description: 'desc', server_name: 's1' }],
+  }), [{ name: 't1', description: 'desc', status: '', serverName: 's1' }])
+  assert.deepEqual(kit.mcpDiscoveryRows({ mode: 'list_tools', tools: null }), [])
 
   assert.deepEqual(kit.mcpSchemaParameters({
     required: ['query'],
@@ -262,12 +315,17 @@ test('mcpDiscovery: 仅合并白名单目录字段并正确解析描述、行项
       query: { type: 'string', description: 'Search text' },
       limit: { type: ['integer', 'null'] },
       filter: { anyOf: [{ type: 'string' }, { type: 'object' }] },
+      alt: { oneOf: [{ type: 'number' }, { noType: true }] },
+      raw: {},
     },
   }), [
     { name: 'query', type: 'string', required: true, description: 'Search text' },
     { name: 'limit', type: 'integer | null', required: false, description: '' },
     { name: 'filter', type: 'string | object', required: false, description: '' },
+    { name: 'alt', type: 'number', required: false, description: '' },
+    { name: 'raw', type: '', required: false, description: '' },
   ])
+  assert.deepEqual(kit.mcpSchemaParameters(null), [])
 
   assert.equal(kit.getMcpToolDisplayType('discover_mcp_tools'), 'mcp_discovery')
   assert.equal(kit.getMcpToolDisplayType('call_mcp_tool'), 'mcp_call')
@@ -324,6 +382,17 @@ test('citationChunkCache & useChatReferencesDrawer: 缓存作用域隔离与抽�
     assert.equal(injectedDrawer.sourceKey.value, 'message:m1')
     assert.equal(injectedDrawer.toggle({ references: refs, messageId: 'm1' }), false)
     assert.equal(injectedDrawer.visible.value, false)
+    injectedDrawer.open({
+      references: [
+        { knowledge_id: 'k1' },
+        { knowledge_title: 'T1' },
+        { metadata: { url: 'https://a.test' } },
+        {},
+      ],
+    })
+    assert.equal(injectedDrawer.sourceKey.value, 'k1|T1|https://a.test')
+    injectedDrawer.open({ references: refs, sourceKey: 'explicit:key' })
+    assert.equal(injectedDrawer.sourceKey.value, 'explicit:key')
     injectedDrawer.setHighlight({ chunkId: 'c1', documentTitle: 'Doc', knowledgeBaseId: 'kb1', key: 'k1' })
     assert.equal(injectedDrawer.visible.value, true)
     assert.equal(injectedDrawer.highlight.value.key, 'k1')
@@ -448,14 +517,91 @@ test('useCitationPopover: 悬停加载、内联来源优先、缓存作用域切
   assert.equal(popover.float.value.visible, false)
   assert.equal(kit.getCitationChunkCache('tenant-1', 'remote-1'), undefined)
 
-  // 3. 点击引用打开抽屉并传递 highlight。
+  // 3. 点击知识与网页引用打开抽屉并传递 highlight。
   const clickEvt = root.value.fire('click', remoteEl)
   assert.equal(clickEvt.prevented, true)
   assert.equal(drawerCtx.visible.value, true)
   assert.deepEqual(drawerCtx.highlight.value, { chunkId: 'remote-1' })
 
+  const webEl = new FakeEl('citation-web', { 'data-url': 'https://web.test' })
+  const webClick = root.value.fire('click', webEl)
+  assert.equal(webClick.prevented, true)
+  assert.deepEqual(drawerCtx.highlight.value, { url: 'https://web.test' })
+
+  // 4. 网页悬停、远端成功与缓存命中、空结果、异常、鼠标移出及视口滚动关闭。
+  root.value.fire('mouseover', webEl)
+  tick(40)
+  assert.equal(popover.float.value.visible, true)
+  assert.equal(popover.float.value.type, 'web')
+  assert.equal(popover.float.value.title, 'Web Title')
+
+  // 移入浮层不关闭，移出后 120ms 关闭。
+  root.value.fire('mouseout', webEl, new FakeEl('chat-citation-float'))
+  tick(150)
+  assert.equal(popover.float.value.visible, true)
+  root.value.fire('mouseout', webEl, new FakeEl('outside'))
+  tick(120)
+  assert.equal(popover.float.value.visible, false)
+
+  // 远端加载成功并写入缓存，再次悬停直接命中缓存。
+  root.value.fire('mouseover', remoteEl)
+  tick(80)
+  await flush()
+  fetches[1].resolve({ data: { content: 'Fresh chunk' } })
+  await flush()
+  assert.equal(popover.float.value.content, 'Fresh chunk')
+  assert.equal(popover.float.value.loading, false)
+  fakeWin.fire('scroll')
+  tick(120)
+  assert.equal(popover.float.value.visible, false)
+
+  root.value.fire('mouseover', remoteEl)
+  tick(80)
+  await flush()
+  assert.equal(fetches.length, 2)
+  assert.equal(popover.float.value.content, 'Fresh chunk')
+
+  // 空内容走 notFoundError，异常走 loadError。
+  const emptyEl = new FakeEl('citation-kb', { 'data-chunk-id': 'empty-1', 'data-doc': 'Empty' })
+  root.value.fire('mouseover', emptyEl)
+  tick(80)
+  await flush()
+  fetches[2].resolve({ data: { content: '   ' } })
+  await flush()
+  assert.equal(popover.float.value.error, 'Not found')
+
   unmount()
   assert.equal(root.value.listenerCount, 0)
+
+  // 5. embed 模式无抽屉时点击降级到浮层，失败走 loadError，citation-wiki 阻止默认行为。
+  const embedRoot = ref(new FakeEl('embed-root'))
+  let embedPop = null
+  const EmbedComp = defineComponent({
+    setup() {
+      embedPop = kit.useCitationPopover(embedRoot, {
+        mode: 'embed',
+        getCacheScope: () => 'embed-scope',
+        fetchChunk: async () => { throw new Error('network') },
+        loadError: () => 'Load failed',
+      })
+      return () => null
+    },
+  })
+  const unmountEmbed = mountInMemory(EmbedComp)
+  try {
+    const errEl = new FakeEl('citation-kb', { 'data-chunk-id': 'err-1', 'data-doc': 'Err' })
+    embedRoot.value.fire('click', errEl)
+    await flush()
+    assert.equal(embedPop.float.value.visible, true)
+    assert.equal(embedPop.float.value.error, 'Load failed')
+    embedRoot.value.fire('click', webEl)
+    assert.equal(embedPop.float.value.type, 'web')
+    const wikiEvt = embedRoot.value.fire('click', new FakeEl('citation-wiki'))
+    assert.equal(wikiEvt.prevented, true)
+    assert.equal(wikiEvt.stopped, true)
+  } finally {
+    unmountEmbed()
+  }
 })
 
 test('SSR: ResourceSortControl、GroupDragHandle、CommandOutputView 与 ResultTable 正常渲染', async () => {

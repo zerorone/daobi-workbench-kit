@@ -1,4 +1,4 @@
-import { parseRecord } from '../utils/records'
+import { parseRecord } from '../utils/records.ts'
 
 export type RetrievalSearchSource = 'knowledge' | 'web' | 'mixed'
 

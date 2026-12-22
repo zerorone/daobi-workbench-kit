@@ -1,4 +1,4 @@
-import { parseRecord } from '../utils/records'
+import { parseRecord } from '../utils/records.ts'
 
 /**
  * 规范化 shell_exec 工具事件为展示模型。
@@ -74,21 +74,22 @@ function skillScriptCommand(
   return path
 }
 
+function resolveStream(
+  directValue: string,
+  rawOutput: string,
+  primaryHeading: string,
+  fallbackHeading: string,
+): string {
+  if (directValue) return directValue
+  return extractFencedSection(rawOutput, primaryHeading) || extractFencedSection(rawOutput, fallbackHeading)
+}
+
 function resolveShellStreams(
   record: Record<string, unknown>,
   rawOutput: string,
 ): { stdout: string; stderr: string } {
-  const stdoutFromData = asString(record.stdout)
-  const stderrFromData = asString(record.stderr)
-  const parsedStdout = stdoutFromData
-    ? ''
-    : extractFencedSection(rawOutput, 'Stdout') || extractFencedSection(rawOutput, 'Standard Output')
-  const parsedStderr = stderrFromData
-    ? ''
-    : extractFencedSection(rawOutput, 'Stderr') || extractFencedSection(rawOutput, 'Standard Error')
-
-  let stdout = stdoutFromData || parsedStdout
-  const stderr = stderrFromData || parsedStderr
+  let stdout = resolveStream(asString(record.stdout), rawOutput, 'Stdout', 'Standard Output')
+  const stderr = resolveStream(asString(record.stderr), rawOutput, 'Stderr', 'Standard Error')
   if (!stdout && !stderr && rawOutput) {
     stdout = stripLegacyShellHeader(rawOutput)
   }

@@ -1,4 +1,4 @@
-import { asRecord, parseRecord } from '../utils/records'
+import { asRecord, parseRecord } from '../utils/records.ts'
 
 const DISCOVERY_FIELDS = [
   'mode', 'servers', 'tools', 'total', 'has_more', 'next_cursor', 'next_step',
@@ -56,22 +56,26 @@ export function mcpDescriptionNeedsExpand(text: string): boolean {
   return [...mcpDescriptionLead(trimmed)].length > 80
 }
 
+function stringOrEmpty(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function normalizeDiscoveryRow(value: unknown): McpDiscoveryRow[] {
+  const row = asRecord(value)
+  if (!row || typeof row.name !== 'string') return []
+  const description = stringOrEmpty(row.usage_instructions) || stringOrEmpty(row.description)
+  return [{
+    name: row.name,
+    description,
+    status: stringOrEmpty(row.status),
+    serverName: stringOrEmpty(row.server_name),
+  }]
+}
+
 export function mcpDiscoveryRows(data: Record<string, unknown>): McpDiscoveryRow[] {
   const source = data.mode === 'list_servers' ? data.servers : data.tools
   if (!Array.isArray(source)) return []
-  return source.flatMap(value => {
-    const row = asRecord(value)
-    if (!row || typeof row.name !== 'string') return []
-    const description = typeof row.usage_instructions === 'string' && row.usage_instructions
-      ? row.usage_instructions
-      : typeof row.description === 'string' ? row.description : ''
-    return [{
-      name: row.name,
-      description,
-      status: typeof row.status === 'string' ? row.status : '',
-      serverName: typeof row.server_name === 'string' ? row.server_name : '',
-    }]
-  })
+  return source.flatMap(normalizeDiscoveryRow)
 }
 
 function formatSchemaType(property: Record<string, unknown>): string {
